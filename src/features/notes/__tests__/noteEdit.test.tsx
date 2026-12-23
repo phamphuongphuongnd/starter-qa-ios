@@ -17,13 +17,15 @@ jest.mock('expo-image', () => require('../../settings/testing/mocks').expoImage(
 const mockBuzz = jest.fn(async () => {});
 jest.mock('expo-haptics', () => ({ ...require('../../settings/testing/mocks').haptics(), notificationAsync: (...a: unknown[]) => mockBuzz(...(a as [])) }));
 /** The system photo picker: a uri, cancelled (null) or failing (an Error). */
-const mockPicker = { answer: null as string | null | Error, opened: 0 };
+const mockPicker = { answer: null as string | null | Error, opened: 0, mimeType: 'image/jpeg', hold: null as null | Promise<void>, options: [] as unknown[] };
 jest.mock('expo-image-picker', () => ({
-  launchImageLibraryAsync: async () => {
+  launchImageLibraryAsync: async (o: unknown) => {
     mockPicker.opened++;
+    mockPicker.options.push(o);
+    if (mockPicker.hold) await mockPicker.hold; // a big photo being prepared
     const a = mockPicker.answer;
     if (a instanceof Error) throw a;
-    return a ? { canceled: false, assets: [{ uri: a, width: 1200, height: 900 }] } : { canceled: true, assets: null };
+    return a ? { canceled: false, assets: [{ uri: a, width: 1200, height: 900, mimeType: mockPicker.mimeType }] } : { canceled: true, assets: null };
   },
 }));
 /** The services, real, with a switch to make them fail or answer with the service's own field errors. */
@@ -110,7 +112,7 @@ beforeEach(() => {
   files.outside.clear();
   files.failImports = 0;
   nav.reset();
-  Object.assign(mockPicker, { answer: null, opened: 0 });
+  Object.assign(mockPicker, { answer: null, opened: 0, mimeType: 'image/jpeg', hold: null, options: [] });
   Object.assign(mockService, { failDelete: false, refuse: null, saves: 0 });
   mockBuzz.mockClear();
   announce.mockClear();
@@ -254,6 +256,38 @@ describe('photo', () => {
     expect(files.files.has(n!.photoPath!)).toBe(true);
     expect((appDeps.images as unknown as { made: string[] }).made).toContain(n!.photoPath!.replace(/\.[a-z]+$/, '.thumb.jpg'));
     expect(files.outside.has(picked)).toBe(false);
+  });
+
+  it('B-02: while a big photo is being prepared, the photo button and Save show it and Save waits — the photo is never lost; no re-compress', async () => {
+    let release = () => {};
+    mockPicker.hold = new Promise<void>((r) => (release = r));
+    mockPicker.answer = files.temp('big-48mp.jpg');
+    const c = await render(<NoteEditScreen id={null} />);
+    await fill(c, { title: 'Big' });
+    await tap(byId(c, 'pick-photo'));
+    expect(byId(c, 'pick-photo').props.accessibilityState.busy).toBe(true);
+    expect(byId(c, 'save').props.accessibilityState.busy).toBe(true);
+    await tap(byId(c, 'save'));
+    await tap(byId(c, 'pick-photo'));
+    expect([mockService.saves, mockPicker.opened]).toEqual([0, 1]); // nothing saved without the photo, no second picker
+    release();
+    await settle();
+    await save(c);
+    const [n] = listNotes(appDeps.db);
+    expect(n!.photoPath).toMatch(/\.jpg$/);
+    expect(mockPicker.options[0]).toMatchObject({ quality: 1 });
+  });
+
+  it('B-03: a PNG stays PNG and so does its thumbnail (transparency kept)', async () => {
+    mockPicker.answer = files.temp('logo.png');
+    mockPicker.mimeType = 'image/png';
+    const c = await render(<NoteEditScreen id={null} />);
+    await tap(byId(c, 'pick-photo'));
+    await fill(c, { title: 'Logo' });
+    await save(c);
+    const [n] = listNotes(appDeps.db);
+    expect(n!.photoPath).toMatch(/\.png$/);
+    expect((appDeps.images as unknown as { made: string[] }).made).toContain(n!.photoPath!.replace(/\.png$/, '.thumb.png'));
   });
 
   it('cancelled or failing picker: nothing changes, no crash', async () => {

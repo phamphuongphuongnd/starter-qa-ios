@@ -35,14 +35,17 @@ export function stamp(at: Date): string {
 
 const safeToken = (t: string) => t.replace(/[^a-z0-9]/gi, '').slice(0, 12) || '0';
 
-/** `photos/n-20261208-093015-ab12cd.jpg` (time + random token: two saves never collide). */
-export function photoPath(at: Date, token: string): string {
-  return `${PHOTOS_DIR}/n-${stamp(at)}-${safeToken(token)}.jpg`;
+/**
+ * `photos/n-20261208-093015-ab12cd.jpg` (time + random token: two saves never collide). A PNG keeps `.png`: it may be
+ * transparent, and its thumbnail must stay PNG too (B-03: a JPEG thumbnail turned the see-through parts black).
+ */
+export function photoPath(at: Date, token: string, ext: 'jpg' | 'png' = 'jpg'): string {
+  return `${PHOTOS_DIR}/n-${stamp(at)}-${safeToken(token)}.${ext}`;
 }
 
-/** The thumbnail beside a photo: `photos/n-….thumb.jpg`. */
+/** The thumbnail beside a photo: `photos/n-….thumb.jpg` (`.thumb.png` for a PNG). */
 export function thumbPathFor(file: string): string {
-  return file.replace(/\.[a-z0-9]+$/i, '') + '.thumb.jpg';
+  return file.replace(/\.([a-z0-9]+)$/i, (_, ext: string) => `.thumb.${ext.toLowerCase() === 'png' ? 'png' : 'jpg'}`);
 }
 
 /**

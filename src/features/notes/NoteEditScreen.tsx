@@ -52,6 +52,9 @@ function NoteForm({ id, row }: { id: number | null; row: ReturnType<typeof useNo
   const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  // From "Add photo" until the picked file is ready (a 48 MP photo takes seconds): the photo button shows it, Save waits
+  // (B-02: Save in that time saved the note WITHOUT the photo, silently).
+  const [picking, setPicking] = useState(false);
   // Saved or deleted: leave once the screen has drawn without the unsaved-changes guard (B-NE-3: leaving in the same tap
   // still asked "Discard changes?" and Keep left a form whose Save made a new note). `once`: a second fast tap does nothing (B-NE-1).
   const [done, setDone] = useState(false);
@@ -70,14 +73,21 @@ function NoteForm({ id, row }: { id: number | null; row: ReturnType<typeof useNo
   const shownPhoto = photo.kind === 'new' ? photo.uri : photo.kind === 'remove' ? null : row?.photoPath ? appDeps.files.uri(row.photoPath) : null;
 
   const pickPhoto = async () => {
-    // The system picker: no permission asked (app.json expo-image-picker photosPermission false).
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.9, exif: false }).catch(() => null);
-    const uri = r && !r.canceled ? r.assets[0]?.uri : null;
-    if (uri) setPhoto({ kind: 'new', uri });
+    if (picking) return;
+    setPicking(true);
+    try {
+      // The system picker: no permission asked (app.json expo-image-picker photosPermission false). quality 1 = the file as
+      // it is: the app only copies it, a re-compress is slow on a big photo and loses quality (B-02).
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, exif: false }).catch(() => null);
+      const asset = r && !r.canceled ? r.assets[0] : undefined;
+      if (asset?.uri) setPhoto({ kind: 'new', uri: asset.uri, png: asset.mimeType === 'image/png' || /\.png$/i.test(asset.fileName ?? asset.uri) });
+    } finally {
+      setPicking(false);
+    }
   };
 
   const save = async () => {
-    if (once.current) return;
+    if (once.current || picking) return;
     const found: Partial<Record<NoteField, string>> = {};
     for (const e of validateNote(draft, latestAllowedDay(today, draft.date, row?.date))) found[e.field] ??= MESSAGE[e.code](e.field);
     if (!form.check(found)) return;
@@ -168,11 +178,11 @@ function NoteForm({ id, row }: { id: number | null; row: ReturnType<typeof useNo
           </View>
         ) : null}
         <View style={styles.row}>
-          <Button label={shownPhoto ? t('notes:edit.changePhoto') : t('notes:edit.addPhoto')} icon="image" variant="secondary" onPress={() => void pickPhoto()} testID="pick-photo" />
+          <Button label={shownPhoto ? t('notes:edit.changePhoto') : t('notes:edit.addPhoto')} icon="image" variant="secondary" loading={picking} onPress={() => void pickPhoto()} testID="pick-photo" />
           {shownPhoto ? <Button label={t('notes:edit.removePhoto')} variant="text" onPress={() => setPhoto({ kind: 'remove' })} testID="remove-photo" /> : null}
         </View>
 
-        <Button label={t('common:actions.save')} onPress={() => void save()} loading={busy} testID="save" />
+        <Button label={t('common:actions.save')} onPress={() => void save()} loading={busy || picking} testID="save" />
         {id != null ? <Button label={t('notes:edit.delete')} variant="danger" onPress={() => setAsking(true)} testID="delete" /> : null}
       </PageScroll>
       <ConfirmDialog

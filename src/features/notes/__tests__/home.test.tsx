@@ -12,6 +12,7 @@ jest.mock('@/db/services/native/expoFiles', () => require('../../settings/testin
 jest.mock('expo-crypto', () => require('../../settings/testing/mocks').crypto());
 jest.mock('expo-localization', () => require('../../settings/testing/mocks').localization());
 jest.mock('expo-image', () => require('../../settings/testing/mocks').expoImage());
+jest.mock('@shopify/flash-list', () => require('../../settings/testing/mocks').flashList());
 
 /* eslint-disable import/first -- after the mocks */
 import { appDeps } from '@/db/app';

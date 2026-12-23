@@ -16,7 +16,8 @@ import type { AppDeps } from './ports';
 export type SaveNoteOutcome = { ok: true; id: number } | { ok: false; errors: NoteFieldError[] };
 
 /** Photo change on save: keep the one there, a new picked file (cache uri), or remove it. */
-export type PhotoChange = { kind: 'keep' } | { kind: 'new'; uri: string } | { kind: 'remove' };
+/** `png`: the picked file is a PNG (may be transparent: kept as PNG, thumbnail too — B-03). */
+export type PhotoChange = { kind: 'keep' } | { kind: 'new'; uri: string; png?: boolean } | { kind: 'remove' };
 
 /** New note (id null) or edit. */
 export async function saveNote(deps: AppDeps, id: number | null, draft: NoteDraft, photo: PhotoChange = { kind: 'keep' }): Promise<SaveNoteOutcome> {
@@ -41,7 +42,7 @@ export async function saveNote(deps: AppDeps, id: number | null, draft: NoteDraf
     return { ok: true, id: saved };
   }
 
-  const path = photoPath(at, deps.token());
+  const path = photoPath(at, deps.token(), photo.png ? 'png' : 'jpg');
   const thumb = thumbPathFor(path);
   return whileInFlight(path, async () => {
     try {

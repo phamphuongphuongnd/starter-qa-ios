@@ -108,7 +108,9 @@ export const expoImageTools: ImageTools = {
       // Downsampled while decoding: a 2,560 px photo is never loaded whole for a 512 px thumb.
       const ctx = ImageManipulator.manipulate(fileAt(fromPath).uri, { maxWidth: maxEdge, maxHeight: maxEdge });
       const ref = await ctx.renderAsync();
-      const out = await ref.saveAsync({ compress: 0.8, format: SaveFormat.JPEG });
+      // PNG keeps transparency (a JPEG thumbnail of a see-through PNG shows black — B-03).
+      const png = toPath.toLowerCase().endsWith('.png');
+      const out = await ref.saveAsync(png ? { format: SaveFormat.PNG } : { compress: 0.8, format: SaveFormat.JPEG });
       ref.release();
       ctx.release();
       (await adoptIntoFiles(out.uri, toPath))();
