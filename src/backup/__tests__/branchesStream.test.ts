@@ -248,13 +248,22 @@ describe('readExact / readStreamHeader: short reads are topped up, a real end is
     expect(h.bytes).toEqual(file.subarray(0, 64));
   });
 
-  // BUG: readStreamHeader tops a short first read up only ONCE (stream.ts:191), unlike readExact. A source that
-  // answers ≤ 31 bytes per read (legal: ByteSource.read gives "up to max") makes a good backup fail as
-  // corrupt "too short" at "Restore from file". Fix: read the 64 header bytes with readExact (cut off → corrupt).
-  it.failing('header from a source giving 20 bytes per read (20+20+20+4) → still the same header', async () => {
+  // B-STR-1 (fixed 23/12): the header used to be topped up only once, so ≤ 31-byte reads refused a good file.
+  it('header from a source giving 20 bytes per read (20+20+20+4) → still the same header (B-STR-1)', async () => {
     const file = await craft([[F_MANIFEST, manifest()], [F_END, u32(1)]]);
     const h = await readStreamHeader(dribble(file, 20));
     expect(h.bytes).toEqual(file.subarray(0, 64));
+    expect((await readBackupStream(dribble(file, 3), null, sinks())).manifest.app).toBe(APP_ID);
+  });
+
+  it('a real 10-byte file read 3 bytes at a time → still corrupt "too short" (the loop stops at the end)', async () => {
+    const file = await craft([[F_MANIFEST, manifest()]]);
+    expect(await readCode(file.slice(0, 10))).toBe('corrupt:too short');
+    await expect(readStreamHeader(dribble(file.slice(0, 10), 3))).rejects.toMatchObject({ code: 'corrupt', message: 'too short' });
+  });
+
+  it('an empty file (no piece at all) → not_backup', async () => {
+    await expect(readStreamHeader(dribble(new Uint8Array(0), 3))).rejects.toMatchObject({ code: 'not_backup' });
   });
 
   it('cut inside a frame body after a partial read → corrupt "cut off"', async () => {

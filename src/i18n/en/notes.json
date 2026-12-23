@@ -29,7 +29,9 @@
       "tooLarge": "That amount is too large",
       "date": "Enter a date like 2026-12-21",
       "future": "The date can't be after today"
-    }
+    },
+    "goneTitle": "This note is gone",
+    "goneBody": "It was deleted, or a backup was restored."
   },
   "onboarding": {
     "lead": "A starter app: copy it, rename it, and build your own on top.",

@@ -4,7 +4,7 @@
  * row; any failure removes the copy and writes nothing, and the picked file itself is deleted only after the row is in,
  * so Save can be tried again (A003 B-08).
  */
-import { cleanNote, validateNote, type NoteDraft, type NoteFieldError } from '@/domain/notes';
+import { cleanNote, latestAllowedDay, validateNote, type NoteDraft, type NoteFieldError } from '@/domain/notes';
 import { localDate } from '@/domain/dates';
 
 import { deleteNoteRow, getNote, insertNote, updateNoteRow } from '../repos/notes';
@@ -24,7 +24,7 @@ export async function saveNote(deps: AppDeps, id: number | null, draft: NoteDraf
   const before = id == null ? null : getNote(deps.db, id);
   // The phone's clock was set back after the save: the stored day may now be "tomorrow". Keeping it is not choosing it.
   const today = localDate(at);
-  const errors = validateNote(draft, before && draft.date === before.date && before.date > today ? before.date : today);
+  const errors = validateNote(draft, latestAllowedDay(today, draft.date, before?.date));
   if (errors.length) return { ok: false, errors };
   const n = cleanNote(draft);
   const iso = at.toISOString();

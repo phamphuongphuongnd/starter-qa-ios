@@ -40,6 +40,13 @@ export function validateNote(d: NoteDraft, today: IsoDate): NoteFieldError[] {
   return errors.sort((a, b) => NOTE_FIELDS.indexOf(a.field) - NOTE_FIELDS.indexOf(b.field));
 }
 
+/**
+ * The latest day a note may carry: today — or, when editing, the day it was already saved with if that is later (the clock
+ * was set back, a flight west): the user must still be able to change the title without touching the date (B-NE-2).
+ */
+export const latestAllowedDay = (today: IsoDate, draftDate: string, savedDate?: IsoDate | null): IsoDate =>
+  savedDate && draftDate === savedDate && savedDate > today ? savedDate : today;
+
 /** The first field to focus after a failed Save; null = none. */
 export const firstErrorField = (errors: readonly NoteFieldError[]): NoteField | null => errors[0]?.field ?? null;
 

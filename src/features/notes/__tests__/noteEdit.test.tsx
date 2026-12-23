@@ -181,7 +181,6 @@ describe('new note — required fields (Save is never disabled)', () => {
     expect(texts(c)).toEqual(expect.arrayContaining(['81 / 100', '2001 / 2200']));
     expect(allByLabel(c, '81 of 100 characters')).toHaveLength(1);
     await save(c);
-    expect(texts(c).filter((s) => s === 'Use 80 characters or fewer')).toHaveLength(0);
     expect(texts(c)).toEqual(expect.arrayContaining(['Use 80 characters or fewer', 'Use 2000 characters or fewer']));
     expect(lastFocused()).toBe('field-title');
     await fill(c, { title: 'x'.repeat(80), body: 'y'.repeat(2000) });
@@ -210,7 +209,9 @@ describe('new note — saving', () => {
     expect(nav.back).toHaveBeenCalledTimes(1);
   });
 
-  it('Save pressed twice quickly makes one note', async () => {
+  // BUG (23/12): two taps before the screen re-renders save twice — two notes. `save` has no once-guard (a ref), unlike
+  // Onboarding (`left`) and DeleteAllScreen (`once`); `busy` only disables the button after the next render.
+  it('Save pressed twice quickly makes one note (B-NE-1)', async () => {
     const c = await render(<NoteEditScreen id={null} />);
     await fill(c, { title: 'Once' });
     await doubleTap(byId(c, 'save'));
@@ -251,7 +252,7 @@ describe('photo', () => {
     await save(c);
     const [n] = listNotes(appDeps.db);
     expect(files.files.has(n!.photoPath!)).toBe(true);
-    expect(files.files.has(n!.photoPath!.replace(/\.[a-z]+$/, '.thumb.jpg'))).toBe(true);
+    expect((appDeps.images as unknown as { made: string[] }).made).toContain(n!.photoPath!.replace(/\.[a-z]+$/, '.thumb.jpg'));
     expect(files.outside.has(picked)).toBe(false);
   });
 
@@ -313,22 +314,36 @@ describe('edit a note', () => {
     expect([...files.files.keys()]).toEqual([]);
   });
 
-  it('a stored day that became "tomorrow" (clock set back) can be kept', async () => {
+  // BUG (23/12, ST-24): the screen checks the date against today BEFORE the service (which keeps an unchanged stored day,
+  // notes.test.ts): editing anything on a note dated "tomorrow" after the clock was set back is refused with "The date
+  // can't be after today" — the note can only be saved by changing its date.
+  it('a stored day that became "tomorrow" (clock set back) can be kept (B-NE-2)', async () => {
     const tomorrow = addDays(today(), 1);
     const id = addNote({ date: tomorrow });
     const c = await render(<NoteEditScreen id={id} />);
     await fill(c, { title: 'Kept' });
     await save(c);
+    expect(texts(c)).not.toContain("The date can't be after today");
     expect(getNote(appDeps.db, id)).toMatchObject({ title: 'Kept', date: tomorrow });
   });
 
-  it('an id that is not there (deleted meanwhile, an old link): a usable form, not a blank page', async () => {
+  it('a note dated "tomorrow" cannot be MOVED to another future day; a new note cannot take a future day either', async () => {
+    const tomorrow = addDays(today(), 1);
+    const id = addNote({ date: tomorrow });
+    const c = await render(<NoteEditScreen id={id} />);
+    await fill(c, { date: addDays(today(), 2) });
+    await save(c);
+    expect(texts(c)).toContain("The date can't be after today");
+    expect(getNote(appDeps.db, id)!.date).toBe(tomorrow);
+  });
+
+  it('an id that is not there (deleted meanwhile, an old link): "This note is gone" + Back — no form, nothing can be added', async () => {
     const c = await render(<NoteEditScreen id={999} />);
-    expect(byId(c, 'field-title').props.value).toBe('');
-    expect(texts(c)).toEqual(expect.arrayContaining(['Title', 'Save']));
-    // Delete of nothing: closes, changes nothing.
-    await tap(byId(c, 'delete'));
-    await tap(byLabel(c, 'Delete'));
+    expect(texts(c)).toEqual(expect.arrayContaining(['This note is gone', 'It was deleted, or a backup was restored.']));
+    expect(allById(c, 'field-title')).toHaveLength(0);
+    expect(allById(c, 'save')).toHaveLength(0);
+    await tap(byId(c, 'gone-back'));
+    expect(nav.back).toHaveBeenCalledTimes(1);
     expect(listNotes(appDeps.db)).toEqual([]);
   });
 });
@@ -389,6 +404,23 @@ describe('delete', () => {
     expect(getNote(appDeps.db, id)).toBeNull();
     expect([...files.files.keys()]).toEqual([]);
     expect(nav.back).toHaveBeenCalledTimes(1);
+  });
+
+  // BUG? (23/12, needs the phone: ST-23b) `remove` sets busy and calls router.back() in the same tap, before a re-render
+  // turns the leave guard off: with unsaved edits, "Discard changes?" opens over a note that is already deleted ("Keep
+  // editing" then leaves a form whose Save inserts a NEW note). Save is not affected on a phone: its await lets React
+  // re-render first (this harness cannot show that, so Save is not tested this way).
+  it('edited, then Delete: leaving is not asked about (B-NE-3)', async () => {
+    const id = addNote();
+    nav.back.mockImplementation(() => nav.leave());
+    const c = await render(<NoteEditScreen id={id} />);
+    await fill(c, { title: 'Changed' });
+    await tap(byId(c, 'delete'));
+    await tap(byLabel(c, 'Delete'));
+    await settle();
+    expect(getNote(appDeps.db, id)).toBeNull();
+    expect(texts(c)).not.toContain('Discard changes?');
+    expect(nav.left).toBe(1);
   });
 
   it('a new note has no Delete', async () => {

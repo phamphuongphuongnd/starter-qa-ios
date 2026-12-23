@@ -6,14 +6,14 @@
  */
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { appDeps, useNote, useToday } from '@/db/app';
 import { deleteNote, saveNote, type PhotoChange } from '@/db/services/notes';
-import { BODY_MAX, TITLE_MAX, newNoteDraft, validateNote, type NoteDraft, type NoteField, type NoteFieldError } from '@/domain/notes';
+import { BODY_MAX, TITLE_MAX, latestAllowedDay, newNoteDraft, validateNote, type NoteDraft, type NoteField, type NoteFieldError } from '@/domain/notes';
 import { t } from '@/i18n';
-import { Button, ConfirmDialog, showToast, TextField, Thumbnail, useDiscardGuard, useFormErrors } from '@/ui';
+import { Button, ConfirmDialog, EmptyState, showToast, TextField, Thumbnail, useDiscardGuard, useFormErrors } from '@/ui';
 import { cleanMoneyTyping, editMoneyField } from '@/ui/numberInput';
 
 import { PageScroll } from '../settings/page';
@@ -28,8 +28,23 @@ const MESSAGE: Record<NoteFieldError['code'], (f: NoteField) => string> = {
 
 /** `id` null = new note. */
 export function NoteEditScreen({ id }: { id: number | null }) {
-  const today = useToday();
   const row = useNote(id);
+  // A link or a stale screen to a note that is gone: say so — never an empty form whose Save adds a new note.
+  if (id != null && !row) {
+    return (
+      <View style={styles.flex}>
+        <Stack.Screen options={{ title: t('notes:edit.editTitle') }} />
+        <EmptyState icon="note" title={t('notes:edit.goneTitle')} body={t('notes:edit.goneBody')} style={styles.flex}>
+          <Button label={t('common:actions.back')} onPress={() => router.back()} testID="gone-back" />
+        </EmptyState>
+      </View>
+    );
+  }
+  return <NoteForm id={id} row={row} />;
+}
+
+function NoteForm({ id, row }: { id: number | null; row: ReturnType<typeof useNote> }) {
+  const today = useToday();
   const initial: NoteDraft = row
     ? { title: row.title, body: row.body, amount: editMoneyField(row.amountCents), date: row.date }
     : newNoteDraft(today);
@@ -37,9 +52,16 @@ export function NoteEditScreen({ id }: { id: number | null }) {
   const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  // Saved or deleted: leave once the screen has drawn without the unsaved-changes guard (B-NE-3: leaving in the same tap
+  // still asked "Discard changes?" and Keep left a form whose Save made a new note). `once`: a second fast tap does nothing (B-NE-1).
+  const [done, setDone] = useState(false);
+  const once = useRef(false);
   const form = useFormErrors<NoteField>();
-  const dirty = !busy && (JSON.stringify(draft) !== JSON.stringify(initial) || photo.kind !== 'keep');
+  const dirty = !busy && !done && (JSON.stringify(draft) !== JSON.stringify(initial) || photo.kind !== 'keep');
   const guard = useDiscardGuard(dirty);
+  useEffect(() => {
+    if (done) router.back();
+  }, [done]);
 
   const set = (field: NoteField, value: string) => {
     setDraft((d) => ({ ...d, [field]: value }));
@@ -55,19 +77,23 @@ export function NoteEditScreen({ id }: { id: number | null }) {
   };
 
   const save = async () => {
+    if (once.current) return;
     const found: Partial<Record<NoteField, string>> = {};
-    for (const e of validateNote(draft, today)) found[e.field] ??= MESSAGE[e.code](e.field);
+    for (const e of validateNote(draft, latestAllowedDay(today, draft.date, row?.date))) found[e.field] ??= MESSAGE[e.code](e.field);
     if (!form.check(found)) return;
+    once.current = true;
     setBusy(true);
     try {
       const r = await saveNote(appDeps, id, draft, photo);
       if (!r.ok) {
+        once.current = false;
         setBusy(false);
         form.check(Object.fromEntries(r.errors.map((e) => [e.field, MESSAGE[e.code](e.field)])));
         return;
       }
-      router.back();
+      setDone(true);
     } catch {
+      once.current = false;
       setBusy(false);
       showToast({ message: t('notes:edit.saveFailed'), tone: 'error' });
     }
@@ -75,12 +101,14 @@ export function NoteEditScreen({ id }: { id: number | null }) {
 
   const remove = () => {
     setAsking(false);
-    if (id == null) return;
+    if (id == null || once.current) return;
+    once.current = true;
     try {
       setBusy(true);
       deleteNote(appDeps, id);
-      router.back();
+      setDone(true);
     } catch {
+      once.current = false;
       setBusy(false);
       showToast({ message: t('notes:edit.deleteFailed'), tone: 'error' });
     }
