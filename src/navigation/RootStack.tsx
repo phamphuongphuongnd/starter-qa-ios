@@ -25,11 +25,13 @@ const DEV_SCREENS = [
  * from `title` + `headerRight`; a see-through sheet route uses `sheetRouteOptions` and draws its own sheet (`SheetScreen`).
  */
 export function RootStack() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   // iOS: the screen decides the colour of the clock and battery, not <StatusBar> (react-native-screens), and on its own it follows the
-  // phone's theme: white on the white Lightbox in dark mode. Undefined = follow the theme. Android: theme/systemBars.tsx alone.
+  // PHONE's theme — the app set to Dark on a light phone drew a black clock on the dark app (STARTER B-16, iOS lane). So it is
+  // always set: a forced surface (white Lightbox…) first, else the APP's theme. Android: theme/systemBars.tsx alone.
   const forced = useForcedBars();
-  const statusBarStyle = Platform.OS === 'ios' && forced ? (forced === 'dark' ? 'light' : 'dark') : undefined;
+  const surface = forced ?? scheme;
+  const statusBarStyle = Platform.OS === 'ios' ? (surface === 'dark' ? 'light' : 'dark') : undefined;
   // Live setting: completing Onboarding opens the tabs; "Delete all data" closes them again.
   const onboarded = useOnboarded();
   return (

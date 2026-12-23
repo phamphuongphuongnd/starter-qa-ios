@@ -44,14 +44,14 @@ function textsOf(node: TestInstance | string, out: string[] = []): string[] {
 
 let shown = '';
 let barStyles: unknown[] = [];
-async function open(url: string, { onboarded, dev }: { onboarded: boolean; dev: boolean }) {
+async function open(url: string, { onboarded, dev, theme }: { onboarded: boolean; dev: boolean; theme?: 'light' | 'dark' }) {
   mockState.onboarded = onboarded;
   mockState.dev = dev;
   process.env.EXPO_ROUTER_IMPORT_MODE = 'sync';
   const context = getMockContext(
     {
       _layout: () => (
-        <ThemeProvider>
+        <ThemeProvider mode={theme}>
           <RootStack />
         </ThemeProvider>
       ),
@@ -142,8 +142,12 @@ describe('iOS status bar (the native screen decides it, not <StatusBar>)', () =>
     }
   });
 
-  it('nothing asked for: it follows the theme', async () => {
-    await open('/', { onboarded: true, dev: false });
-    expect(barStyles.filter(Boolean)).toEqual([]);
+  it.each([
+    ['dark', 'light'],
+    ['light', 'dark'],
+  ] as const)('nothing forced: the APP theme %s gets %s text, whatever the phone (B-16: Dark app on a light phone drew a black clock)', async (theme, style) => {
+    await open('/', { onboarded: true, dev: false, theme });
+    expect(barStyles.filter(Boolean)).toEqual(expect.arrayContaining([style]));
+    expect(barStyles.filter(Boolean)).not.toContain(style === 'light' ? 'dark' : 'light');
   });
 });
