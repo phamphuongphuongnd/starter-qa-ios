@@ -55,6 +55,8 @@ function NoteForm({ id, row }: { id: number | null; row: ReturnType<typeof useNo
   // From "Add photo" until the picked file is ready (a 48 MP photo takes seconds): the photo button shows it, Save waits
   // (B-02: Save in that time saved the note WITHOUT the photo, silently).
   const [picking, setPicking] = useState(false);
+  /** STARTER B-18: two taps before a re-render both read `picking` false — the ref stops the second system picker. */
+  const pickingNow = useRef(false);
   // Saved or deleted: leave once the screen has drawn without the unsaved-changes guard (B-NE-3: leaving in the same tap
   // still asked "Discard changes?" and Keep left a form whose Save made a new note). `once`: a second fast tap does nothing (B-NE-1).
   const [done, setDone] = useState(false);
@@ -73,7 +75,8 @@ function NoteForm({ id, row }: { id: number | null; row: ReturnType<typeof useNo
   const shownPhoto = photo.kind === 'new' ? photo.uri : photo.kind === 'remove' ? null : row?.photoPath ? appDeps.files.uri(row.photoPath) : null;
 
   const pickPhoto = async () => {
-    if (picking) return;
+    if (pickingNow.current) return;
+    pickingNow.current = true;
     setPicking(true);
     try {
       // The system picker: no permission asked (app.json expo-image-picker photosPermission false). quality 1 = the file as
@@ -82,6 +85,7 @@ function NoteForm({ id, row }: { id: number | null; row: ReturnType<typeof useNo
       const asset = r && !r.canceled ? r.assets[0] : undefined;
       if (asset?.uri) setPhoto({ kind: 'new', uri: asset.uri, png: asset.mimeType === 'image/png' || /\.png$/i.test(asset.fileName ?? asset.uri) });
     } finally {
+      pickingNow.current = false;
       setPicking(false);
     }
   };

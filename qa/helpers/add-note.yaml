@@ -15,6 +15,22 @@ name: add-note
     text: "Continue"
     optional: true
 - inputText: ${TITLE}
+# The tip can also come up mid-typing and swallow the rest (run 51269829966 saved "M"): the field must hold the whole
+# title before Save, else close the tip and type it again.
+- runFlow:
+    when:
+      notVisible: ".*${TITLE}.*"
+    commands:
+      - tapOn:
+          text: "Continue"
+          optional: true
+      - tapOn:
+          id: "field-title"
+      - eraseText: 60
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - inputText: ${TITLE}
+- assertVisible: ".*${TITLE}.*"
 - scrollUntilVisible:
     element:
       id: "save"

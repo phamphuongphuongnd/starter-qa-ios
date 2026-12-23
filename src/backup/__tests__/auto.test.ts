@@ -159,6 +159,11 @@ describe('filesToPrune', () => {
     expect(filesToPrune([ours('2026-12-15'), ours('2026-12-08')], 1, NOW)).toEqual([ours('2026-12-08')]);
   });
 
+  it('auto.ts:54 both defaults (keep = AUTO_KEEP, now = the real clock): the oldest beyond 3 goes', () => {
+    const old = ['2020-01-05', '2020-01-12', '2020-01-19', '2020-01-26'].map((d) => ours(d));
+    expect(filesToPrune(old)).toEqual([ours('2020-01-05')]);
+  });
+
   it('names: by hand = Starter-backup-<time>, weekly = Starter-backup-weekly-<time>; both are ours, only weekly rotates', () => {
     const at = new Date('2026-12-23T12:51:00');
     expect([backupFileName(at), backupFileName(at, true)]).toEqual(['Starter-backup-2026-12-23-1251.starterbackup', 'Starter-backup-weekly-2026-12-23-1251.starterbackup']);

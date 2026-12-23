@@ -151,3 +151,21 @@ describe('iOS status bar (the native screen decides it, not <StatusBar>)', () =>
     expect(barStyles.filter(Boolean)).not.toContain(style === 'light' ? 'dark' : 'light');
   });
 });
+
+describe('Android status bar (theme/systemBars.tsx draws it, not the screens)', () => {
+  it('RootStack.tsx:34 false: no screen sets statusBarStyle, even with a forced surface', async () => {
+    const { Platform } = jest.requireActual<typeof import('react-native')>('react-native');
+    const os = Platform.OS;
+    Platform.OS = 'android';
+    const off = forceBars('dark');
+    try {
+      await open('/note/3', { onboarded: true, dev: false, theme: 'dark' });
+      expect(screenText()).toContain('route note/[id]');
+      expect(barStyles.length).toBeGreaterThan(0);
+      expect(barStyles.filter(Boolean)).toEqual([]);
+    } finally {
+      off();
+      Platform.OS = os;
+    }
+  });
+});

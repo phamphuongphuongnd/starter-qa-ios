@@ -31,6 +31,16 @@ name: ipad-30-share
 # Dismiss the popover (tap far from it), then the "Did you save…?" question may come: answer No.
 - tapOn:
     point: "5%,50%"
+# A tap while the popover is still settling may not close it (run 51269829966: ActivityListView still up): once more.
+- runFlow:
+    when:
+      visible:
+        id: "PopoverDismissRegion"
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - tapOn:
+          point: "5%,50%"
 - runFlow:
     when:
       visible: "Did you save the backup?"

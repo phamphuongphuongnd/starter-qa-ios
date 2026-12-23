@@ -5,7 +5,7 @@
  */
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { NoteRow } from '@/db';
@@ -17,7 +17,7 @@ import { dayLabel } from '@/i18n/dates';
 import { push } from '@/navigation/push';
 import { useTopOnTabPress } from '@/navigation/useTopOnTabPress';
 import { routes } from '@/routes';
-import { firstContentShown, useTheme } from '@/theme';
+import { firstContentShown, useRelayoutEpoch, useTheme } from '@/theme';
 import { Button, EmptyState, Icon, ListRow, Note, TabHeader, Thumbnail } from '@/ui';
 import { formatMoneyField } from '@/ui/numberInput';
 
@@ -26,6 +26,10 @@ import { COLUMN } from '../settings/page';
 export function HomeScreen() {
   const notes = useNotes();
   const insets = useSafeAreaInsets();
+  // The text size changed while the app is open (STARTER BB-93): the app root lays every screen out again
+  // (theme/fontScaleRelayout.ts), but FlashList places its rows from the heights it measured, so it starts over on each
+  // relayout. Keyed on the relayout, not on fontScale: the JS value can arrive before the native text size.
+  const relayout = useRelayoutEpoch();
   const list = useRef<FlashListRef<NoteRow>>(null);
   useTopOnTabPress(() => list.current?.scrollToOffset({ offset: 0, animated: true }));
   const add = () => push(routes.newNote());
@@ -55,14 +59,17 @@ export function HomeScreen() {
       {/* One centred column like every other page: on a tablet the list does not run 1,500 dp wide (STARTER B-16). */}
       <View style={styles.column}>
         {notes.length === 0 ? (
-          <>
+          // Scrolls: at the largest text size the tip + empty state are taller than the screen, and "New note" sat half under
+          // the tab bar (STARTER B-19, iOS look lane).
+          <ScrollView testID="home-empty" contentContainerStyle={styles.grow}>
             {tip ? <View style={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingTop: 8 }}>{tip}</View> : null}
             <EmptyState title={t('notes:home.emptyTitle')} body={t('notes:home.emptyBody')} icon="note" style={styles.flex}>
               <Button label={t('notes:home.new')} icon="plus" onPress={add} testID="empty-new-note" />
             </EmptyState>
-          </>
+          </ScrollView>
         ) : (
           <FlashList
+            key={relayout}
             ref={list}
             testID="notes"
             data={notes}
@@ -136,6 +143,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   hair: { height: 1 },
   tip: { marginBottom: 12 },
+  grow: { flexGrow: 1, paddingBottom: 24 },
   column: {
     flex: 1,
     width: '100%',

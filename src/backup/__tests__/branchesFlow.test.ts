@@ -309,6 +309,31 @@ describe('actions weekly backup (A010)', () => {
     expect(a.actions.weeklyStatus().failedAt).toBeNull();
   });
 
+  it('B-20: turning on, and the app coming back from the folder picker at the same time → ONE backup, no red line', async () => {
+    const p = phone();
+    const a = actionsFor(p);
+    const on = a.actions.turnOnWeekly(null);
+    await Promise.resolve();
+    const back = a.actions.runAutoIfDue(); // AppState → active while turnOnWeekly is under way
+    expect(await on).toBe(true);
+    await back;
+    expect(a.port.names).toHaveLength(1);
+    expect(a.actions.weeklyStatus().failedAt).toBeNull();
+    expect(await a.actions.runAutoIfDue()).toBe('not_due');
+    expect(a.port.names).toHaveLength(1);
+  });
+
+  it('B-20: a due run already under way for the same folder IS the turn-on backup (not a second file)', async () => {
+    const p = phone();
+    const a = actionsFor(p);
+    await a.actions.turnOnWeekly(null);
+    p.deps.clock.set('2026-12-31T10:00:00'); // due again
+    const due = a.actions.runAutoIfDue();
+    const again = await a.actions.turnOnWeekly(null); // same folder picked again meanwhile
+    expect([await due, again]).toEqual(['done', true]);
+    expect(a.port.names).toHaveLength(2); // the first week + this one, not three
+  });
+
   it('turnOffWeekly forgets mode, key and failure', async () => {
     const p = phone();
     const a = actionsFor(p);

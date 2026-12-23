@@ -103,9 +103,20 @@ name: tour
 - takeScreenshot: ${P}-09-settings-bottom
 - tapOn:
     id: "row-about"
+# A tap while the scroll still settles can be lost (run 51279353247 look dark): still on Settings → tap again.
+- runFlow:
+    when:
+      visible:
+        id: "row-about"
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - tapOn:
+          id: "row-about"
+          optional: true
 - extendedWaitUntil:
     visible: "No account. No ads. No internet."
-    timeout: 15000
+    timeout: 30000
 - takeScreenshot: ${P}-10-about
 - tapOn:
     id: "nav-back"

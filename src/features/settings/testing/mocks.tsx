@@ -187,15 +187,19 @@ export function expoImage() {
 }
 
 /** FlashList ships ESM: a plain list with the same parts. */
+/** How many times a (mocked) FlashList was mounted: a `key` change starts a new one. */
+export const flashListMounts = { count: 0 };
+
 export function flashList() {
   /* eslint-disable @typescript-eslint/no-require-imports */
-  const { useImperativeHandle } = require('react') as typeof import('react');
+  const { useEffect, useImperativeHandle } = require('react') as typeof import('react');
   const { View } = require('react-native') as typeof import('react-native');
   /* eslint-enable @typescript-eslint/no-require-imports */
   type Props = { data: unknown[]; renderItem: (a: { item: unknown; index: number }) => ReactNode; keyExtractor: (item: unknown) => string; ListHeaderComponent?: ReactNode; ListEmptyComponent?: ReactNode; testID?: string; ref?: never };
   return {
     FlashList: function FlashList({ data, renderItem, keyExtractor, ListHeaderComponent, ListEmptyComponent, testID, ref }: Props) {
       useImperativeHandle(ref, () => ({ scrollToOffset() {} }) as never);
+      useEffect(() => void flashListMounts.count++, []);
       return (
         <View testID={testID}>
           {ListHeaderComponent}

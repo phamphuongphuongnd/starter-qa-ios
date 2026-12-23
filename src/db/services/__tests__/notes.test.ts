@@ -55,6 +55,16 @@ describe('saveNote / deleteNote', () => {
     expect(deps.files.outside.has(uri)).toBe(false);
   });
 
+  it('notes.ts:45 / paths.ts:48 a PNG photo (png: true): stored as .png with a .thumb.png (B-03: see-through parts stay)', async () => {
+    const deps = makeTestDeps({ now: `${TODAY}T10:00:00` });
+    const r = await saveNote(deps, null, draft, { kind: 'new', uri: deps.files.temp('a.png'), png: true });
+    if (!r.ok) throw new Error('save');
+    const row = getNote(deps.db, r.id)!;
+    expect(row.photoPath).toMatch(/^photos\/n-20261215-100000-t1\.png$/);
+    expect(deps.files.exists(row.photoPath!.replace(/\.png$/, '.thumb.png'))).toBe(true);
+    expect(thumbPathFor('photos/x.PNG')).toBe('photos/x.thumb.png');
+  });
+
   it('edit: keep, replace (old files removed) or remove the photo', async () => {
     const deps = makeTestDeps({ now: `${TODAY}T10:00:00` });
     const r = await saveNote(deps, null, draft, { kind: 'new', uri: deps.files.temp('a.jpg') });

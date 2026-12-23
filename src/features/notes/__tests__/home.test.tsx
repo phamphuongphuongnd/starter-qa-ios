@@ -22,9 +22,10 @@ import { insertNote } from '@/db/repos/notes';
 import { updateSettings } from '@/db/repos/settings';
 import { showTipsAgain } from '@/db/services/appSettings';
 import { routes } from '@/routes';
+import { RELAYOUT_DELAYS_MS, requestRelayout } from '@/theme';
 
 import { allByLabel, allById, byId, doubleTap, flat, render, silentButtons, tap, tapLink, texts, unmount, written } from '../../settings/testing/harness';
-import { nav } from '../../settings/testing/mocks';
+import { flashListMounts, nav, win } from '../../settings/testing/mocks';
 import { HomeScreen } from '../HomeScreen';
 /* eslint-enable import/first */
 
@@ -59,6 +60,13 @@ beforeEach(() => {
 afterEach(unmount);
 
 describe('Home — empty', () => {
+  it('B-19: the empty Home scrolls, so at the largest text "New note" can be scrolled out from under the tab bar', async () => {
+    const c = await render(<HomeScreen />, { fontScale: 2 });
+    const scroll = byId(c, 'home-empty');
+    expect(scroll.queryAll((n) => n.props.testID === 'empty-new-note').length).toBeGreaterThan(0);
+    expect(flat(scroll.props.contentContainerStyle)).toMatchObject({ flexGrow: 1 });
+  });
+
   it('says there are no notes and offers New note twice (header and body)', async () => {
     const c = await render(<HomeScreen />);
     expect(texts(c)).toEqual(expect.arrayContaining(['Notes', 'No notes yet', 'Add your first note. It stays on this phone.']));
@@ -90,6 +98,22 @@ describe('Home — the tip (BB-41: "Show tips again" had no tip to show)', () =>
 });
 
 describe('Home — with notes', () => {
+  it('BB-93: each relayout after a text-size change starts the list over (new row heights), the notes stay', async () => {
+    add({ title: 'Lunch', date: '2026-12-14' });
+    const c = await render(<HomeScreen />);
+    const before = flashListMounts.count;
+    win.fontScale = 2; // the JS value alone does not restart it: the native text size may not be there yet
+    add({ title: 'Later', date: '2026-12-15' }); // anything that draws Home again
+    await written(['notes']);
+    expect(flashListMounts.count).toBe(before);
+    await act(async () => {
+      requestRelayout(); // what the app root does when the text size changes (theme/fontScaleRelayout.ts)
+      await new Promise((r) => setTimeout(r, RELAYOUT_DELAYS_MS[RELAYOUT_DELAYS_MS.length - 1] + 50));
+    });
+    expect(flashListMounts.count).toBe(before + RELAYOUT_DELAYS_MS.length);
+    expect(texts(c)).toEqual(expect.arrayContaining(['Lunch', 'Later']));
+  });
+
   it('newest first; title, day, amount; a photo shows its thumbnail, no photo shows the note icon', async () => {
     add({ title: 'Lunch', date: '2026-12-14', amountCents: 1250, photoPath: 'photos/n-a.jpg' });
     add({ title: 'Plain', date: '2026-12-16' });

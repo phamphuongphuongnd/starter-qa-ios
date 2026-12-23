@@ -6,6 +6,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View, type ScrollView } from 'react-native';
 
+import { autoBackupFailedAt } from '@/backup/auto';
 import { lastBackupDay } from '@/backup/lastBackup';
 import { appDeps, useSettings } from '@/db/app';
 import { THEME_MODES, type ThemeMode } from '@/db/repos/settings';
@@ -75,6 +76,11 @@ export function SettingsScreen() {
         <GroupLabel>{t('settings:s19.data')}</GroupLabel>
         <ListGroup>
           <ListRow title={t('settings:s19.backup')} subtitle={t('settings:s20.lastBackup', { date: last ? dayLabel(last) : t('settings:s20.never') })} chevron onPress={() => push(routes.backup())} testID="row-backup" />
+          {/* The weekly backup lost its folder: said here too, not only on the Backup screen (STARTER BB-73). `s` re-reads
+              on every settings change, the failure mark included. */}
+          {s && autoBackupFailedAt(appDeps.db) ? (
+            <ListRow title={t('settings:s20.weeklyFailed')} danger chevron onPress={() => push(routes.backup())} testID="row-weekly-failed" />
+          ) : null}
           <ListRow title={t('settings:s19.deleteAll')} danger chevron onPress={() => push(routes.deleteAll())} testID="row-delete-all" />
           <View style={styles.using}>
             <IconText icon="storage" variant="caption" color="inkMuted">

@@ -1,7 +1,20 @@
 import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { FIRST_CONTENT_FALLBACK_MS, hideSplash, SPLASH_MAX_MS, SystemBars, ThemeProvider, useAppFonts, useTheme, type ThemeMode } from '@/theme';
+import {
+  FIRST_CONTENT_FALLBACK_MS,
+  hideSplash,
+  relayoutStyle,
+  SPLASH_MAX_MS,
+  SystemBars,
+  ThemeProvider,
+  useAppFonts,
+  useAppNightMode,
+  useFontScaleRelayout,
+  useRelayoutEpoch,
+  useTheme,
+  type ThemeMode,
+} from '@/theme';
 
 import { ToastHost } from './Toast';
 
@@ -11,6 +24,10 @@ import { ToastHost } from './Toast';
  * FIRST_CONTENT_FALLBACK_MS after they mount — and after SPLASH_MAX_MS whatever happens, never a stuck splash.
  */
 export function AppRoot({ ready, mode = 'system', children }: { ready: boolean; mode?: ThemeMode; children: ReactNode }) {
+  // Only once the stored choice is read (`ready`): before that `mode` is the default "system" (B-09).
+  useAppNightMode(ready ? mode : null);
+  // The text size changed while the app is open: lay the open screens out again with it (STARTER BB-93).
+  useFontScaleRelayout();
   return (
     <ThemeProvider mode={mode}>
       <SystemBars />
@@ -23,6 +40,7 @@ function Gate({ ready, children }: { ready: boolean; children: ReactNode }) {
   const { colors } = useTheme();
   const fonts = useAppFonts();
   const show = ready && fonts;
+  const epoch = useRelayoutEpoch();
   useEffect(() => {
     const id = setTimeout(hideSplash, SPLASH_MAX_MS);
     return () => clearTimeout(id);
@@ -33,7 +51,7 @@ function Gate({ ready, children }: { ready: boolean; children: ReactNode }) {
     return () => clearTimeout(id);
   }, [show]);
   return (
-    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+    <View style={[styles.root, { backgroundColor: colors.bg }, relayoutStyle(epoch)]} testID="app-root">
       {show ? children : null}
       {show ? <ToastHost /> : null}
     </View>

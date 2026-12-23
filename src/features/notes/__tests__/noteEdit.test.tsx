@@ -514,3 +514,35 @@ describe('looks', () => {
     await written();
   });
 });
+
+describe('branches (white-box, TESTCASES §10f)', () => {
+  it('NoteEditScreen.tsx:114 `once.current` true: Delete confirmed while a Save is still copying the photo — the save wins, nothing is deleted, one Back', async () => {
+    const id = addNote();
+    mockPicker.answer = files.temp('pick-del.jpg');
+    const c = await render(<NoteEditScreen id={id} />);
+    await tap(byId(c, 'pick-photo'));
+    await tap(byId(c, 'save'));
+    await tap(byId(c, 'delete'));
+    await tap(byLabel(c, 'Delete'));
+    expect(texts(c)).not.toContain('Delete this note?');
+    await settle();
+    const n = getNote(appDeps.db, id);
+    expect(n).not.toBeNull();
+    expect(n!.photoPath).toMatch(/\.jpg$/);
+    expect(nav.back).toHaveBeenCalledTimes(1);
+  });
+
+  // STARTER B-18 (23/12, white-box): the guard read the `picking` STATE of the render the tap came from, so two taps before a
+  // re-render both asked the system picker; the second one's cancel re-enabled Save during a big photo's preparation (B-02).
+  // Now a ref (`pickingNow`), like Save's `once` (B-NE-1).
+  it('NoteEditScreen.tsx:78 (B-18): two taps on "Add photo" before a re-render open the system picker once', async () => {
+    let release = () => {};
+    mockPicker.hold = new Promise<void>((r) => (release = r));
+    mockPicker.answer = files.temp('pick-twice.jpg');
+    const c = await render(<NoteEditScreen id={null} />);
+    await doubleTap(byId(c, 'pick-photo'));
+    release();
+    await settle();
+    expect(mockPicker.opened).toBe(1);
+  });
+});

@@ -11,6 +11,7 @@ export { contrastRatio, luminance } from './contrast';
 export { roomyLineHeight } from './lineRoom';
 export { MAX_FONT_SCALE, ONE_COLUMN_SCALE, TABLET_WIDTH, atLeastScale, cellBasis, gridColumns, isTabletWidth, segmentedLayout, valueRowStacked } from './textScale';
 export type { SegmentedLayout } from './textScale';
-export { ForcedSystemBars, SystemBars, forceBars, useForcedBars, useSystemBarsStyle } from './systemBars';
+export { ForcedSystemBars, SystemBars, forceBars, useAppNightMode, useForcedBars, useSystemBarsStyle } from './systemBars';
 export { FONT_ASSETS, useAppFonts } from './fonts';
+export { RELAYOUT_DELAYS_MS, relayoutStyle, requestRelayout, useFontScaleRelayout, useRelayoutEpoch } from './fontScaleRelayout';
 export { FIRST_CONTENT_FALLBACK_MS, SPLASH_MAX_MS, firstContentShown, hideSplash, keepSplash } from './splash';

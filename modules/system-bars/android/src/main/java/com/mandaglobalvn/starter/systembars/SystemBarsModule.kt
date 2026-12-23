@@ -1,9 +1,13 @@
 package com.mandaglobalvn.starter.systembars
 
+import android.app.UiModeManager
+import android.content.ComponentCallbacks
+import android.content.res.Configuration
 import android.os.Build
 import android.view.Window
 import android.view.WindowInsetsController
 import androidx.core.view.WindowInsetsControllerCompat
+import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.interfaces.ExtraWindowEventListener
 import expo.modules.kotlin.functions.Queues
@@ -41,10 +45,33 @@ class SystemBarsModule : Module(), ExtraWindowEventListener {
 
     OnCreate {
       reactContext?.addExtraWindowEventListener(this@SystemBarsModule)
+      fontScale = reactContext?.resources?.configuration?.fontScale
+      reactContext?.registerComponentCallbacks(fontScaleWatcher)
     }
 
     OnDestroy {
       reactContext?.removeExtraWindowEventListener(this@SystemBarsModule)
+      reactContext?.unregisterComponentCallbacks(fontScaleWatcher)
+    }
+
+    /**
+     * Settings › Appearance for the SYSTEM too (Android 12+): the system keeps it across launches and draws the splash
+     * in it — the app set to Dark on a light phone no longer opens on a light splash (STARTER B-09). "system" = follow the
+     * phone. With uiMode in android:configChanges the activity is not recreated; React Native's Appearance follows.
+     * Android 11 and older: no such call (the splash follows the phone).
+     */
+    AsyncFunction("setAppNightMode") { mode: String ->
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val ui = appContext.reactContext?.getSystemService(UiModeManager::class.java) ?: return@AsyncFunction
+        ui.setApplicationNightMode(
+          when (mode) {
+            "dark" -> UiModeManager.MODE_NIGHT_YES
+            "light" -> UiModeManager.MODE_NIGHT_NO
+            else -> UiModeManager.MODE_NIGHT_AUTO
+          },
+        )
+      }
+      return@AsyncFunction
     }
 
     AsyncFunction("setBarsLight") { light: Boolean ->
@@ -53,6 +80,30 @@ class SystemBarsModule : Module(), ExtraWindowEventListener {
       extraWindows.forEach { it.applyBarsLight(light) }
       return@AsyncFunction
     }.runOnQueue(Queues.MAIN)
+  }
+
+  /**
+   * The phone's text size changed while the app is open (STARTER BB-93). With fontScale in android:configChanges the
+   * activity stays, but React Native 0.88 tells JS the new size only when the app is resumed (DeviceInfoModule
+   * .onHostResume compares the configuration's fontScale and sends "didUpdateDimensions"): ask it now, so
+   * useWindowDimensions().fontScale follows at once and the app root lays the screens out again
+   * (src/theme/fontScaleRelayout.ts). Asking again later is harmless: it sends nothing when the size has not changed.
+   */
+  private var fontScale: Float? = null
+  private val fontScaleWatcher = object : ComponentCallbacks {
+    override fun onConfigurationChanged(newConfig: Configuration) {
+      if (newConfig.fontScale == fontScale) return
+      fontScale = newConfig.fontScale
+      val context = reactContext ?: return
+      try {
+        (context.getNativeModule("DeviceInfo") as? LifecycleEventListener)?.onHostResume()
+      } catch (e: Exception) {
+        android.util.Log.w("StarterSystemBars", "font scale not forwarded", e)
+      }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onLowMemory() = Unit
   }
 
   // <Modal> windows get the phone's light/dark from React Native's edge-to-edge setup; re-apply the app's choice after.

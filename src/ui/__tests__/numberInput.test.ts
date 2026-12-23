@@ -77,3 +77,19 @@ describe('time step', () => {
     expect(snapToStep(1438)).toBe(1440 % 1440);
   });
 });
+
+describe('branches (white-box 2026-12-23)', () => {
+  it('numberInput:40 / :84 no digit before the point: ".5" is $0.50 and 0.5 mi', () => {
+    expect(parseMoney('.5')).toEqual({ cents: 50 });
+    expect(parseMoney('$.05')).toEqual({ cents: 5 });
+    expect(parseMiles('.5')).toEqual({ tenths: 5 });
+  });
+  it('numberInput:50 a negative amount shows its minus (a refund shown back)', () => {
+    expect(formatMoneyField(-150)).toBe('-1.50');
+    expect(formatMoneyField(-123456789)).toBe('-1,234,567.89');
+  });
+  it('numberInput:55 no stored amount: the field opens empty for editing', () => {
+    expect(editMoneyField(null)).toBe('');
+    expect(editMoneyField(undefined)).toBe('');
+  });
+});

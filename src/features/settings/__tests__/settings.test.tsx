@@ -16,6 +16,7 @@ jest.mock('../cacheNative', () => ({ emptyCache: () => mockEmptyCache(), dropPic
 jest.mock('expo-application', () => ({ nativeApplicationVersion: '1.0.0', nativeBuildVersion: '7' }));
 
 /* eslint-disable import/first -- after the mocks */
+import { DEVICE_KEYS, setDeviceValue } from '@/backup/deviceStore';
 import { appDeps } from '@/db/app';
 import { dumpAll } from '@/db/repos/data';
 import { insertNote } from '@/db/repos/notes';
@@ -27,7 +28,7 @@ import { DeleteAllScreen } from '../DeleteAllScreen';
 import { SettingsScreen } from '../SettingsScreen';
 import { StyleSheet } from 'react-native';
 
-import { allByLabel, byId, doubleTap, LOOKS, render, settle, silentButtons, tap, tapLink, texts, type as typeInto, unmount, written } from '../testing/harness';
+import { allById, allByLabel, byId, doubleTap, LOOKS, render, settle, silentButtons, tap, tapLink, texts, type as typeInto, unmount, written } from '../testing/harness';
 import { nav } from '../testing/mocks';
 /* eslint-enable import/first */
 
@@ -94,6 +95,21 @@ describe('Settings', () => {
     updateSettings(appDeps.db, { lastBackupAt: '2099-01-01T10:00:00.000Z' });
     const c = await render(<SettingsScreen />);
     expect(texts(c).find((s) => s.startsWith('Last backup'))).not.toMatch(/2099|Never/);
+  });
+});
+
+describe('Settings — the weekly backup lost its folder (BB-73)', () => {
+  it('a red row says so and opens Backup; it goes once the failure is cleared', async () => {
+    const c = await render(<SettingsScreen />);
+    expect(allById(c, 'row-weekly-failed')).toHaveLength(0);
+    setDeviceValue(appDeps.db, DEVICE_KEYS.autoBackupFailedAt, '2026-12-20T00:00:00.000Z');
+    await written(['settings']);
+    expect(texts(c)).toContain("Couldn't reach the backup folder. Choose it again.");
+    await tapLink(byId(c, 'row-weekly-failed'));
+    expect(nav.push.mock.calls.at(-1)?.[0]).toBe('/settings/backup');
+    setDeviceValue(appDeps.db, DEVICE_KEYS.autoBackupFailedAt, null);
+    await written(['settings']);
+    expect(allById(c, 'row-weekly-failed')).toHaveLength(0);
   });
 });
 

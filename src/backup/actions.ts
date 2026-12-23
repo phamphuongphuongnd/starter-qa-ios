@@ -87,6 +87,29 @@ export function makeBackupActions(env: BackupEnv) {
    * for it and then runs on its own.
    */
   let autoRun: { folder: string | null; run: Promise<AutoResult> } | null = null;
+  /**
+   * One weekly run at a time. `force` ("turn on" — a backup now even if one is not due): after the run under way; if
+   * that one was for the same folder and made a backup, it is the one (never two files — B-20).
+   */
+  const sharedRun = (force: boolean): Promise<AutoResult> => {
+    const folder = getSettings(env.db).backupFolderUri;
+    if (!force && autoRun && autoRun.folder === folder) return autoRun.run;
+    const sameFolder = autoRun?.folder === folder;
+    const before: Promise<AutoResult | null> = autoRun?.run ?? Promise.resolve(null);
+    const run: Promise<AutoResult> = before
+      .catch(() => null)
+      .then((prev) => (force && sameFolder && prev === 'done' ? prev : runAutoBackup(env, force ? { force: true } : {})))
+      .catch((): AutoResult => 'failed')
+      .then((r) => {
+        if (r !== 'off' && r !== 'not_due') env.tablesChanged?.(['settings']);
+        return r;
+      })
+      .finally(() => {
+        if (autoRun?.run === run) autoRun = null;
+      });
+    autoRun = { folder, run };
+    return run;
+  };
   const timed = async <T>(what: string, bytes: (r: T) => number, run: () => Promise<T>): Promise<T> => {
     const t0 = Date.now();
     const r = await run();
@@ -195,7 +218,9 @@ export function makeBackupActions(env: BackupEnv) {
       setDeviceValue(env.db, DEVICE_KEYS.autoBackup, 'weekly');
       setDeviceValue(env.db, DEVICE_KEYS.autoBackupFailedAt, null);
       env.tablesChanged?.(['settings']);
-      await runAutoBackup(env, { force: true });
+      // Through the shared run: the app coming back from the folder picker also asks for a run (STARTER B-20 — two
+      // backups at once: a false red line, or two files).
+      await sharedRun(true);
       env.tablesChanged?.(['settings']);
       return true;
     },
@@ -224,23 +249,9 @@ export function makeBackupActions(env: BackupEnv) {
      * one runs gets that run (STARTER B-07: the start-up run and the run-on-return can meet).
      */
     runAutoIfDue(): Promise<AutoResult> {
-      const folder = getSettings(env.db).backupFolderUri;
-      if (autoRun && autoRun.folder === folder) return autoRun.run;
-      const before = autoRun?.run ?? Promise.resolve();
-      const run: Promise<AutoResult> = before
-        .catch(() => {})
-        .then(() => runAutoBackup(env))
-        .catch((): AutoResult => 'failed')
-        .then((r) => {
-          if (r !== 'off' && r !== 'not_due') env.tablesChanged?.(['settings']);
-          return r;
-        })
-        .finally(() => {
-          if (autoRun?.run === run) autoRun = null;
-        });
-      autoRun = { folder, run };
-      return run;
+      return sharedRun(false);
     },
+
 
     /** For the screen: "Weekly · to Starter (Google Drive)" and whether the last run failed. */
     weeklyStatus(): { mode: AutoBackupMode; folderLabel: string | null; failedAt: string | null; hasPassword: boolean } {

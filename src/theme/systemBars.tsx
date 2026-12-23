@@ -6,7 +6,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import type { Scheme } from './tokens';
-import { useTheme } from './ThemeProvider';
+import { useTheme, type ThemeMode } from './ThemeProvider';
 
 /**
  * Android status-bar icons + navigation-bar buttons. expo-navigation-bar's setStyle only flips the legacy flag on
@@ -14,7 +14,20 @@ import { useTheme } from './ThemeProvider';
  * `modules/system-bars` sets the platform appearance on the activity window and on every <Modal> window (Sheet,
  * Dialog). Re-applied on every change and when the app comes back to the foreground. No-op on iOS and in Jest.
  */
-const native = requireOptionalNativeModule<{ setBarsLight(light: boolean): Promise<void> }>('StarterSystemBars');
+const native = requireOptionalNativeModule<{ setBarsLight(light: boolean): Promise<void>; setAppNightMode?(mode: ThemeMode): Promise<void> }>('StarterSystemBars');
+
+/**
+ * Settings › Appearance handed to Android 12+ as the app's own night mode: the system remembers it and draws the next
+ * launch's splash in it (STARTER B-09: Dark app on a light phone opened on a light splash). `mode` null = the database is
+ * not open yet — the stored choice is not known, so nothing is sent (sending "system" first would flip it twice).
+ * iOS: the launch screen always follows the phone (no API) — the app's own screens follow the setting.
+ */
+export function useAppNightMode(mode: ThemeMode | null) {
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !mode || !native?.setAppNightMode) return;
+    native.setAppNightMode(mode).catch((e: unknown) => console.warn('[system-bars] night mode failed', e));
+  }, [mode]);
+}
 
 export function useSystemBarsStyle(dark: boolean) {
   useEffect(() => {
