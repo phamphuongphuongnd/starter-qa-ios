@@ -36,7 +36,7 @@ on:
         description: 'Flows to run in those lanes, comma list of globs on the name (e.g. 30-*,40-save); empty = all. *-setup flows always run'
         default: ''
       runner:
-        description: 'macOS runner label'
+        description: 'macOS runner label (macos-15-intel = Intel, when arm64 runners have no capacity)'
         default: 'macos-26'
       device:
         description: 'Simulator device type name (newest runtime on the runner)'
@@ -102,7 +102,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: build/app
-          key: qa-ios-app-qa-${{ steps.tool.outputs.xcode }}-${{ hashFiles('package-lock.json', 'app.json', 'index.ts', 'babel.config.js', 'metro.config.js', 'tsconfig.json', 'app/**', 'src/**', 'assets/**', 'modules/**', 'plugins/**', 'drizzle/**') }}
+          key: qa-ios-app-qa-${{ runner.arch }}-${{ steps.tool.outputs.xcode }}-${{ hashFiles('package-lock.json', 'app.json', 'index.ts', 'babel.config.js', 'metro.config.js', 'tsconfig.json', 'app/**', 'src/**', 'assets/**', 'modules/**', 'plugins/**', 'drizzle/**') }}
 
       - uses: actions/setup-node@v4
         if: steps.appcache.outputs.cache-hit != 'true'
@@ -172,11 +172,13 @@ jobs:
           mkdir -p build
           WS=$(ls -d ios/*.xcworkspace | head -1)
           SCHEME=$(basename "$WS" .xcworkspace)
-          echo "workspace $WS scheme $SCHEME"
+          # the runner's own CPU: arm64 (macos-15 / macos-26) or x86_64 (macos-15-intel, when arm64 runners have no capacity)
+          ARCH=$(uname -m)
+          echo "workspace $WS scheme $SCHEME arch $ARCH"
           set +e
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            ARCHS="$ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             build > build/xcodebuild.log 2>&1
           CODE=$?
           set -e
