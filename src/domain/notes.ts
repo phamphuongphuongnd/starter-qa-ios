@@ -31,12 +31,12 @@ export function validateNote(d: NoteDraft, today: IsoDate): NoteFieldError[] {
   const errors: NoteFieldError[] = [];
   const title = d.title.trim();
   if (!title) errors.push({ field: 'title', code: 'required' });
-  else if (title.length > TITLE_MAX) errors.push({ field: 'title', code: 'tooLong' });
+  else if (Array.from(title).length > TITLE_MAX) errors.push({ field: 'title', code: 'tooLong' }); // an emoji is one (BB-08)
   const money = parseMoney(d.amount);
   if (money.error) errors.push({ field: 'amount', code: money.error });
   if (!isIsoDate(d.date)) errors.push({ field: 'date', code: 'invalid' });
   else if (d.date > today) errors.push({ field: 'date', code: 'future' });
-  if (d.body.trim().length > BODY_MAX) errors.push({ field: 'body', code: 'tooLong' });
+  if (Array.from(d.body.trim()).length > BODY_MAX) errors.push({ field: 'body', code: 'tooLong' });
   return errors.sort((a, b) => NOTE_FIELDS.indexOf(a.field) - NOTE_FIELDS.indexOf(b.field));
 }
 

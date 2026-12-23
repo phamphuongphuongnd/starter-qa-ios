@@ -82,18 +82,28 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * "Starter-backup-2026-12-16-1545.starterbackup" (phone's local time, sorts by time, never a person's name — A010;
  * Phương 16/12: date + hour-minute, a name already in the folder becomes "… (2)", nothing there is ever replaced).
  */
-export function backupFileName(at: Date): string {
-  return `${BACKUP_BASENAME}-${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}.${BACKUP_EXTENSION}`;
+export function backupFileName(at: Date, auto = false): string {
+  return `${BACKUP_BASENAME}-${auto ? `${AUTO_BACKUP_TAG}-` : ''}${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}-${pad(at.getHours())}${pad(at.getMinutes())}.${BACKUP_EXTENSION}`;
 }
 
-/** Our backup files (also "… (2).ext"): only these may be pruned by the weekly backup (auto.ts). */
-export const BACKUP_NAME_PATTERN = new RegExp(`^${escapeRe(BACKUP_BASENAME)}-\\d{4}-\\d{2}-\\d{2}-\\d{4}( \\(\\d+\\))?\\.${escapeRe(BACKUP_EXTENSION)}$`);
+/** Our backup files, made by hand or by the weekly backup (also "… (2).ext"). */
+export const BACKUP_NAME_PATTERN = new RegExp(`^${escapeRe(BACKUP_BASENAME)}-(?:weekly-)?\\d{4}-\\d{2}-\\d{2}-\\d{4}( \\(\\d+\\))?\\.${escapeRe(BACKUP_EXTENSION)}$`);
+
+/**
+ * The weekly backup's own files: `Starter-backup-weekly-2026-12-23-1251.starterbackup` (also "… (2)"). ONLY these are
+ * rotated — a backup the user saved by hand into the same folder is never deleted (STARTER BB-98). Groups: stamp
+ * (YYYY-MM-DD-HHMM, local time), copy number.
+ */
+export const AUTO_BACKUP_TAG = 'weekly';
+export const AUTO_BACKUP_NAME_PATTERN = new RegExp(`^${escapeRe(BACKUP_BASENAME)}-${AUTO_BACKUP_TAG}-(\\d{4}-\\d{2}-\\d{2}-\\d{4})(?: \\((\\d+)\\))?\\.${escapeRe(BACKUP_EXTENSION)}$`);
 
 export interface BackupOptions {
   /** null / '' = no password (the file opens anywhere; the screen says a password protects it). */
   password: string | null;
   /** A key derived before (the weekly backup's stored key, format.ts keyFromJson): used instead of `password`. */
   key?: BackupKey | null;
+  /** The weekly backup: its own file name (AUTO_BACKUP_NAME_PATTERN), the only files it rotates. */
+  auto?: boolean;
 }
 
 /**
@@ -153,7 +163,7 @@ export async function buildBackup(
   const key = opts.key ?? (opts.password ? await newBackupKey(opts.password, deps.rng, deps.kdfIterations ?? BACKUP_KDF.iterations) : null);
   if (key) onStep?.('encrypting');
   const createdAt = localIso(at);
-  const fileName = backupFileName(at);
+  const fileName = backupFileName(at, opts.auto);
   const out = output(fileName);
   let size: number;
   try {

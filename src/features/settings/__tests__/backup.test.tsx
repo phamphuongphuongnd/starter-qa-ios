@@ -41,6 +41,7 @@ import { nav, phone } from '../testing/mocks';
 
 const files = appDeps.files as FakeFiles;
 const NAME = /^Starter-backup-\d{4}-\d\d-\d\d-\d{4}\.starterbackup$/;
+const WEEKLY_NAME = /^Starter-backup-weekly-\d{4}-\d\d-\d\d-\d{4}\.starterbackup$/;
 const PICKED = 'file:///cache/DocumentPicker/x.starterbackup';
 let folder: ReturnType<typeof makeFakeFolder>;
 
@@ -194,10 +195,10 @@ describe('Automatic backup (weekly, A010)', () => {
     await tap(byId(c, 'weekly'));
     await idle(c);
     await settle(120);
-    expect([...w.state.files.keys()]).toEqual([expect.stringMatching(NAME)]);
+    expect([...w.state.files.keys()]).toEqual([expect.stringMatching(WEEKLY_NAME)]);
     expect(texts(c)).toContain('Weekly backup is on');
     expect(String(byId(c, 'weekly').props.accessibilityLabel)).toMatch(/To: Drive \/ Backups/);
-    expect(String(byId(c, 'weekly').props.accessibilityLabel)).toContain('Locked with the password above');
+    expect(String(byId(c, 'weekly').props.accessibilityLabel)).toContain('Locked with the password set when you turned it on');
     expect(getSettings(appDeps.db).lastBackupAt).not.toBeNull();
     expect(getDeviceValue(appDeps.db, DEVICE_KEYS.backupKey)).not.toBeNull();
 

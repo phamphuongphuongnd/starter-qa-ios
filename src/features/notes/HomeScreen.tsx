@@ -9,7 +9,8 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { NoteRow } from '@/db';
-import { appDeps, useNotes } from '@/db/app';
+import { appDeps, useNotes, useSettings } from '@/db/app';
+import { markTipSeen } from '@/db/services/appSettings';
 import { thumbPathFor } from '@/db/services/paths';
 import { t } from '@/i18n';
 import { dayLabel } from '@/i18n/dates';
@@ -17,8 +18,10 @@ import { push } from '@/navigation/push';
 import { useTopOnTabPress } from '@/navigation/useTopOnTabPress';
 import { routes } from '@/routes';
 import { firstContentShown, useTheme } from '@/theme';
-import { Button, EmptyState, Icon, ListRow, TabHeader, Thumbnail } from '@/ui';
+import { Button, EmptyState, Icon, ListRow, Note, TabHeader, Thumbnail } from '@/ui';
 import { formatMoneyField } from '@/ui/numberInput';
+
+import { COLUMN } from '../settings/page';
 
 export function HomeScreen() {
   const notes = useNotes();
@@ -27,27 +30,56 @@ export function HomeScreen() {
   useTopOnTabPress(() => list.current?.scrollToOffset({ offset: 0, animated: true }));
   const add = () => push(routes.newNote());
   const count = notes.length;
+  // The kit's one-time tip (settings seenTips; "Show tips again" in Settings brings it back — STARTER BB-41: the
+  // setting had no tip to show). An app keeps the pattern: one TipId per tip, shown until "Got it".
+  const tipShown = !useSettings().seenTips.includes('home.intro');
   // One card like ListGroup's (B-10): the cells draw its background, rounded ends and hairlines.
-  const renderNote = useCallback(({ item, index }: { item: NoteRow; index: number }) => <NoteItem note={item} first={index === 0} last={index === count - 1} />, [count]);
+  const renderNote = useCallback(
+    ({ item, index }: { item: NoteRow; index: number }) => <NoteItem note={item} first={index === 0} last={index === count - 1} />,
+    [count],
+  );
+  // In the list it scrolls with the notes (at 200 % text it took a fifth of the screen when it stayed put).
+  const tip = tipShown ? (
+    <Note
+      title={t('notes:home.tipTitle')}
+      icon="info"
+      style={styles.tip}
+      action={<Button label={t('notes:home.tipOk')} variant="text" size="sm" onPress={() => markTipSeen(appDeps, 'home.intro')} testID="tip-ok" />}
+    >
+      {t('notes:home.tipBody')}
+    </Note>
+  ) : null;
   return (
     <View style={styles.flex} onLayout={firstContentShown}>
       <TabHeader title={t('notes:home.title')} right={<Button label={t('notes:home.new')} icon="plus" size="sm" onPress={add} testID="new-note" />} />
-      {notes.length === 0 ? (
-        <EmptyState title={t('notes:home.emptyTitle')} body={t('notes:home.emptyBody')} icon="note" style={styles.flex}>
-          <Button label={t('notes:home.new')} icon="plus" onPress={add} testID="empty-new-note" />
-        </EmptyState>
-      ) : (
-        <FlashList
-          ref={list}
-          testID="notes"
-          data={notes}
-          keyExtractor={keyOf}
-          renderItem={renderNote}
-          extraData={count}
-          contentContainerStyle={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingTop: 8, paddingBottom: 24 }}
-          maintainVisibleContentPosition={{ disabled: true }}
-        />
-      )}
+      {/* One centred column like every other page: on a tablet the list does not run 1,500 dp wide (STARTER B-16). */}
+      <View style={styles.column}>
+        {notes.length === 0 ? (
+          <>
+            {tip ? <View style={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingTop: 8 }}>{tip}</View> : null}
+            <EmptyState title={t('notes:home.emptyTitle')} body={t('notes:home.emptyBody')} icon="note" style={styles.flex}>
+              <Button label={t('notes:home.new')} icon="plus" onPress={add} testID="empty-new-note" />
+            </EmptyState>
+          </>
+        ) : (
+          <FlashList
+            ref={list}
+            testID="notes"
+            data={notes}
+            keyExtractor={keyOf}
+            renderItem={renderNote}
+            ListHeaderComponent={tip}
+            extraData={count}
+            contentContainerStyle={{
+              paddingLeft: insets.left + 16,
+              paddingRight: insets.right + 16,
+              paddingTop: 8,
+              paddingBottom: 24,
+            }}
+            maintainVisibleContentPosition={{ disabled: true }}
+          />
+        )}
+      </View>
     </View>
   );
 }
@@ -79,7 +111,10 @@ function NoteItem({ note: n, first, last }: { note: NoteRow; first: boolean; las
         // note icon instead of an empty box (B-11).
         leading={
           // Centred only for the icon: a centred column gives the picture (flex: 1) no width — B-10 fix showed no photos.
-          <View style={[styles.thumb, !photo && styles.center, { backgroundColor: colors.surfaceSunken }]} testID={photo ? `note-thumb-${n.id}` : `note-icon-${n.id}`}>
+          <View
+            style={[styles.thumb, !photo && styles.center, { backgroundColor: colors.surfaceSunken }]}
+            testID={photo ? `note-thumb-${n.id}` : `note-icon-${n.id}`}
+          >
             {photo ? (
               <Thumbnail id={photo} source={{ uri: appDeps.files.uri(thumbPathFor(photo)) }} onError={() => setBrokenPhoto(photo)} />
             ) : (
@@ -100,4 +135,11 @@ const styles = StyleSheet.create({
   thumb: { width: 44, height: 44, borderRadius: 8, overflow: 'hidden' },
   center: { alignItems: 'center', justifyContent: 'center' },
   hair: { height: 1 },
+  tip: { marginBottom: 12 },
+  column: {
+    flex: 1,
+    width: '100%',
+    maxWidth: COLUMN + 32,
+    alignSelf: 'center',
+  },
 });

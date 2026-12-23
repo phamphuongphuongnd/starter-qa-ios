@@ -11,7 +11,7 @@ import type { AppDb } from '@/db/types';
 import { DEVICE_KEYS, autoBackupMode, getDeviceValue, setDeviceValue, type AutoBackupMode } from './deviceStore';
 import { keyFromJson } from './format';
 import { usableLastBackup } from './lastBackup';
-import { BACKUP_NAME_PATTERN, buildBackup, recordBackup, type BackupDeps, type BackupOutput } from './service';
+import { AUTO_BACKUP_NAME_PATTERN, buildBackup, recordBackup, type BackupDeps, type BackupOutput } from './service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const AUTO_INTERVAL_DAYS = 7;
@@ -45,13 +45,23 @@ export function autoBackupDue(mode: AutoBackupMode, s: Pick<AppSettings, 'backup
   return now.getTime() - new Date(last).getTime() >= AUTO_INTERVAL_DAYS * DAY_MS - 60 * 60 * 1000;
 }
 
-/** Our backup files beyond the newest `keep` (other files in the folder are never touched). */
-export function filesToPrune(names: readonly string[], keep: number = AUTO_KEEP): string[] {
-  return names
-    .filter((n) => BACKUP_NAME_PATTERN.test(n))
-    .sort()
-    .reverse()
-    .slice(keep);
+/**
+ * The weekly backup's OWN files beyond the newest `keep`. Anything else in the folder — a backup saved there by hand
+ * included — is never touched (BB-98). Newest = the time in the name, then the copy number ("… (3)" was made after
+ * "… (2)" and the plain name — BB-98: sorting the names kept the wrong ones). A name dated after `now` (the clock was
+ * wrong then) counts as the OLDEST, so it rotates out instead of staying "newest" for ever.
+ */
+export function filesToPrune(names: readonly string[], keep: number = AUTO_KEEP, now: Date = new Date()): string[] {
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  const today = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}-${p2(now.getHours())}${p2(now.getMinutes())}`;
+  const ours = names.flatMap((name) => {
+    const m = AUTO_BACKUP_NAME_PATTERN.exec(name);
+    if (!m) return [];
+    const stamp = m[1]!;
+    return [{ name, stamp: stamp > today ? '' : stamp, copy: Number(m[2] ?? 1) }];
+  });
+  ours.sort((a, b) => (a.stamp === b.stamp ? b.copy - a.copy : a.stamp < b.stamp ? 1 : -1));
+  return ours.slice(keep).map((f) => f.name);
 }
 
 export type AutoResult = 'off' | 'not_due' | 'done' | 'failed';
@@ -71,12 +81,12 @@ export async function runAutoBackup(env: AutoEnv, opts: { force?: boolean } = {}
   try {
     const port = env.folder(s.backupFolderUri);
     const key = keyFromJson(getDeviceValue(env.db, DEVICE_KEYS.backupKey));
-    made = await buildBackup({ ...env, now: () => now }, env.output, { password: null, key });
+    made = await buildBackup({ ...env, now: () => now }, env.output, { password: null, key, auto: true });
     await port.write(made.fileName, made.uri);
     recordBackup(env.db, made);
     setDeviceValue(env.db, DEVICE_KEYS.autoBackupFailedAt, null);
     try {
-      for (const old of filesToPrune(await port.list())) await port.remove(old);
+      for (const old of filesToPrune(await port.list(), AUTO_KEEP, now)) await port.remove(old);
     } catch {
       // Pruning is best effort; the new file is saved.
     }

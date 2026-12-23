@@ -115,6 +115,12 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'editable
   password?: boolean;
   /** With `maxLength`: "23 / 60" under the field. A number = only from that many characters on. */
   showCount?: boolean | number;
+  /**
+   * The real limit when `maxLength` is set higher on purpose (a paste over the limit is not cut silently): the counter
+   * says "81 / 80" in red, not "81 / 100" (STARTER BB-05). Characters are counted as people see them (an emoji is one —
+   * BB-08), the same way as `textLength` for the form's own check.
+   */
+  limit?: number;
   disabled?: boolean;
   ref?: Ref<TextInputRef>;
   style?: StyleProp<ViewStyle>;
@@ -124,7 +130,10 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'editable
  * Text field. Errors float in under the box; Save is never disabled for a missing value — pair it with `useFormErrors`.
  * Inside `KeyboardAvoid` + `KeyboardScrollView` (or a `Sheet` / `SheetScreen`) the focused field stays above the keyboard.
  */
-export function TextField({ label, help, error, icon, password, showCount, disabled, multiline, ref, style, onFocus, onBlur, onChangeText, ...input }: TextFieldProps) {
+/** Length as people count it: code points, so an emoji is one character, not two (BB-08). */
+export const textLength = (s: string): number => Array.from(s).length;
+
+export function TextField({ label, help, error, icon, password, showCount, limit, disabled, multiline, ref, style, onFocus, onBlur, onChangeText, ...input }: TextFieldProps) {
   const { colors, type } = useTheme();
   const { fontScale } = useWindowDimensions();
   const [focused, setFocused] = useState(false);
@@ -132,9 +141,10 @@ export function TextField({ label, help, error, icon, password, showCount, disab
   const [shown, setShown] = useState(false);
   const shell = useRef<ComponentRef<typeof View>>(null);
   const box = useBox(focused, !!error, multiline);
-  const count = (input.value ?? '').length;
-  const max = input.maxLength;
+  const count = textLength(input.value ?? '');
+  const max = limit ?? input.maxLength;
   const counted = !!max && !!showCount && (showCount === true || count >= showCount);
+  const over = limit != null ? count > limit : !!max && count >= max;
   return (
     <FieldShell
       label={label}
@@ -144,7 +154,7 @@ export function TextField({ label, help, error, icon, password, showCount, disab
       shellRef={shell}
       under={
         counted ? (
-          <Txt variant="caption" color={count >= max ? 'dangerInk' : 'inkMuted'} accessibilityLabel={t('common:field.countA11y', { count, max })}>
+          <Txt variant="caption" color={over ? 'dangerInk' : 'inkMuted'} accessibilityLabel={t('common:field.countA11y', { count, max })}>
             {t('common:field.count', { count, max })}
           </Txt>
         ) : undefined

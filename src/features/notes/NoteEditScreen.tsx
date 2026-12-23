@@ -134,7 +134,8 @@ function NoteForm({ id, row }: { id: number | null; row: ReturnType<typeof useNo
           value={draft.title}
           onChangeText={(v) => set('title', v)}
           error={form.errors.title}
-          maxLength={TITLE_MAX + 20}
+          maxLength={TITLE_MAX * 2 + 20} // room for a paste over the limit, and for emoji (2 units each to Android)
+          limit={TITLE_MAX}
           showCount={TITLE_MAX - 10}
           returnKeyType="next"
           testID="field-title"
@@ -167,7 +168,8 @@ function NoteForm({ id, row }: { id: number | null; row: ReturnType<typeof useNo
           onChangeText={(v) => set('body', v)}
           error={form.errors.body}
           multiline
-          maxLength={BODY_MAX + 200}
+          maxLength={BODY_MAX * 2 + 200}
+          limit={BODY_MAX}
           showCount={BODY_MAX - 200}
           testID="field-body"
         />

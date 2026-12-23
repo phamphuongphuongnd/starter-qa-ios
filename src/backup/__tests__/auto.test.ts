@@ -26,7 +26,7 @@ import {
 import { DEVICE_KEYS, autoBackupMode, setDeviceValue } from '../deviceStore';
 import { BackupError, keyToJson, newBackupKey } from '../format';
 import { freeName } from '../folderName';
-import { BACKUP_NAME_PATTERN, inspectBackup, openBackup } from '../service';
+import { AUTO_BACKUP_NAME_PATTERN, BACKUP_NAME_PATTERN, backupFileName, inspectBackup, openBackup } from '../service';
 import { backupFilesOf, memOutputs, memSource, testRng } from '../testing/fakes';
 
 /**
@@ -126,23 +126,44 @@ describe('autoBackupDue', () => {
 });
 
 describe('filesToPrune', () => {
-  const ours = (d: string, n = '') => `Starter-backup-${d}-0900${n}.starterbackup`;
+  const NOW = new Date('2026-12-23T12:00:00');
+  const ours = (d: string, n = '', hm = '0900') => `Starter-backup-weekly-${d}-${hm}${n}.starterbackup`;
+  const byHand = (d: string, n = '') => `Starter-backup-${d}-0900${n}.starterbackup`;
 
-  it(`keeps the newest ${AUTO_KEEP} of ours; every other file in the folder is left alone`, () => {
-    const names = [ours('2026-12-01'), 'notes.txt', ours('2026-12-15'), ours('2026-12-08'), 'Starter-backup-old.starterbackup', ours('2026-11-24'), 'Other-backup-2026-12-20-0900.starterbackup', ours('2026-12-01').toUpperCase()];
-    expect(filesToPrune(names)).toEqual([ours('2026-11-24')]);
-    expect(filesToPrune([...names, ours('2026-11-17')])).toEqual([ours('2026-11-24'), ours('2026-11-17')]);
+  it(`keeps the newest ${AUTO_KEEP} weekly ones; every other file in the folder is left alone`, () => {
+    const names = [ours('2026-12-01'), 'notes.txt', ours('2026-12-15'), ours('2026-12-08'), 'Starter-backup-old.starterbackup', ours('2026-11-24'), 'Other-backup-weekly-2026-12-20-0900.starterbackup', ours('2026-12-01').toUpperCase()];
+    expect(filesToPrune(names, AUTO_KEEP, NOW)).toEqual([ours('2026-11-24')]);
+    expect(filesToPrune([...names, ours('2026-11-17')], AUTO_KEEP, NOW)).toEqual([ours('2026-11-24'), ours('2026-11-17')]);
   });
 
-  it('"name (2)" copies are ours too (BACKUP_NAME_PATTERN)', () => {
-    expect(BACKUP_NAME_PATTERN.test(ours('2026-12-15', ' (2)'))).toBe(true);
-    expect(filesToPrune([ours('2026-12-15'), ours('2026-12-15', ' (2)'), ours('2026-12-08'), ours('2026-12-01')])).toEqual([ours('2026-12-01')]);
+  it('BB-98: backups saved BY HAND into the same folder are never deleted, however many and however old', () => {
+    const hand = [byHand('2026-10-01'), byHand('2026-10-02'), byHand('2026-12-20'), byHand('2026-12-20', ' (2)')];
+    expect(filesToPrune([...hand, ours('2026-12-15'), ours('2026-12-08'), ours('2026-12-01'), ours('2026-11-24')], AUTO_KEEP, NOW)).toEqual([ours('2026-11-24')]);
+    expect(filesToPrune(hand, AUTO_KEEP, NOW)).toEqual([]);
+  });
+
+  it('BB-98: newest by the time in the name, then the copy number — "(3)" was made after "(2)" and the plain name', () => {
+    const files = [ours('2026-12-15', '', '1251'), ours('2026-12-15', ' (2)', '1251'), ours('2026-12-15', ' (3)', '1251'), ours('2026-12-08')];
+    expect(filesToPrune(files, AUTO_KEEP, NOW)).toEqual([ours('2026-12-08')]);
+    expect(filesToPrune(files, 1, NOW)).toEqual([ours('2026-12-15', ' (2)', '1251'), ours('2026-12-15', '', '1251'), ours('2026-12-08')]);
+  });
+
+  it('BB-98: a name dated after now (the clock was wrong) counts as the oldest and rotates out', () => {
+    const future = ours('2027-02-17');
+    expect(filesToPrune([future, ours('2026-12-15'), ours('2026-12-08'), ours('2026-12-01')], AUTO_KEEP, NOW)).toEqual([future]);
   });
 
   it('fewer than keep → nothing; another keep', () => {
-    expect(filesToPrune([])).toEqual([]);
-    expect(filesToPrune([ours('2026-12-15'), ours('2026-12-08')])).toEqual([]);
-    expect(filesToPrune([ours('2026-12-15'), ours('2026-12-08')], 1)).toEqual([ours('2026-12-08')]);
+    expect(filesToPrune([], AUTO_KEEP, NOW)).toEqual([]);
+    expect(filesToPrune([ours('2026-12-15'), ours('2026-12-08')], AUTO_KEEP, NOW)).toEqual([]);
+    expect(filesToPrune([ours('2026-12-15'), ours('2026-12-08')], 1, NOW)).toEqual([ours('2026-12-08')]);
+  });
+
+  it('names: by hand = Starter-backup-<time>, weekly = Starter-backup-weekly-<time>; both are ours, only weekly rotates', () => {
+    const at = new Date('2026-12-23T12:51:00');
+    expect([backupFileName(at), backupFileName(at, true)]).toEqual(['Starter-backup-2026-12-23-1251.starterbackup', 'Starter-backup-weekly-2026-12-23-1251.starterbackup']);
+    for (const n of [backupFileName(at), backupFileName(at, true)]) expect(BACKUP_NAME_PATTERN.test(n)).toBe(true);
+    expect([AUTO_BACKUP_NAME_PATTERN.test(backupFileName(at)), AUTO_BACKUP_NAME_PATTERN.test(backupFileName(at, true))]).toEqual([false, true]);
   });
 });
 
@@ -167,14 +188,14 @@ describe('runAutoBackup', () => {
     setDeviceValue(p.deps.db, DEVICE_KEYS.autoBackupFailedAt, '2026-12-01T00:00:00.000Z');
     expect(await runAutoBackup(p.env)).toBe('done');
     expect(p.asked).toEqual([FOLDER]);
-    expect([...p.folder.files.keys()]).toEqual(['Starter-backup-2026-12-15-1000.starterbackup']);
+    expect([...p.folder.files.keys()]).toEqual(['Starter-backup-weekly-2026-12-15-1000.starterbackup']);
     const s = getSettings(p.deps.db);
     expect(s.lastBackupAt).toMatch(/^2026-12-15T10:00/);
-    expect(s.lastBackupBytes).toBe(p.folder.files.get('Starter-backup-2026-12-15-1000.starterbackup')!.length);
+    expect(s.lastBackupBytes).toBe(p.folder.files.get('Starter-backup-weekly-2026-12-15-1000.starterbackup')!.length);
     expect(autoBackupFailedAt(p.deps.db)).toBeNull();
     expect(p.out.store.size).toBe(0);
     // A plain file: opens without a password and has the notes.
-    const file = p.folder.files.get('Starter-backup-2026-12-15-1000.starterbackup')!;
+    const file = p.folder.files.get('Starter-backup-weekly-2026-12-15-1000.starterbackup')!;
     expect(await inspectBackup(memSource(file))).toEqual({ needsPassword: false });
   });
 
@@ -218,14 +239,16 @@ describe('runAutoBackup', () => {
     const p = phone();
     weeklyOn(p);
     p.folder.files.set('my notes.txt', new Uint8Array([1]));
+    p.folder.files.set('Starter-backup-2026-12-01-0900.starterbackup', new Uint8Array([2])); // saved there by hand (BB-98)
     for (let i = 0; i < 5; i++) {
       expect(await runAutoBackup(p.env)).toBe('done');
       later(p, AUTO_INTERVAL_DAYS);
     }
     expect([...p.folder.files.keys()].sort()).toEqual([
-      'Starter-backup-2026-12-29-1000.starterbackup',
-      'Starter-backup-2027-01-05-1000.starterbackup',
-      'Starter-backup-2027-01-12-1000.starterbackup',
+      'Starter-backup-2026-12-01-0900.starterbackup',
+      'Starter-backup-weekly-2026-12-29-1000.starterbackup',
+      'Starter-backup-weekly-2027-01-05-1000.starterbackup',
+      'Starter-backup-weekly-2027-01-12-1000.starterbackup',
       'my notes.txt',
     ]);
   });

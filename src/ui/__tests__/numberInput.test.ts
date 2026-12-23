@@ -11,10 +11,29 @@ import {
 
 describe('money field (product.md §5.0: 2 decimals, "$" fixed)', () => {
   it('cleans typing', () => {
-    expect(cleanMoneyTyping('1,650.509')).toBe('1650.50');
+    expect(cleanMoneyTyping('1,650.509')).toBe('1,650.50');
     expect(cleanMoneyTyping('$12')).toBe('12');
     expect(cleanMoneyTyping('1.2.3')).toBe('1.23');
     expect(cleanMoneyTyping('007')).toBe('7');
+  });
+  it('BB-17: commas are kept while typing and read on Save — key by key and pasted give the same amount', () => {
+    // Typing key by key: every prefix stays as typed (the old cleaner turned "1," into "1." and then cut "1,234" to "1.23").
+    const keys = (txt: string) => [...txt].reduce((field, k) => cleanMoneyTyping(field + k), '');
+    for (const typed of ['1,234', '1,234.56', '12,50', '12,', '1,650', '1,234,567.8']) expect(keys(typed)).toBe(cleanMoneyTyping(typed));
+    const cents = (txt: string) => parseMoney(keys(txt));
+    expect(['1,234', '1,234.56', '1,234,567.8', '12,50', '12,5', '12,', '0,99'].map(cents)).toEqual([
+      { cents: 123400 },
+      { cents: 123456 },
+      { cents: 123456780 },
+      { cents: 1250 },
+      { cents: 1250 },
+      { cents: 1200 },
+      { cents: 99 },
+    ]);
+    for (const bad of ['1,2345', '12,345,6', '1,23,456', ',', '12,50,1']) expect([bad, cents(bad).error]).toEqual([bad, 'invalid']);
+    expect(cleanMoneyTyping('-5')).toBe('-5');
+    expect(cleanMoneyTyping('\u22125')).toBe('-5');
+    expect(parseMoney('-5')).toEqual({ cents: null, error: 'invalid' });
   });
   it('parses to cents', () => {
     expect(parseMoney('12.5')).toEqual({ cents: 1250 });

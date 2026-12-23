@@ -7,24 +7,34 @@
 export const MAX_CENTS = 9_999_999_999;
 
 /**
- * What the user may have typed so far, cleaned while typing: digits, one '.', at most 2 decimals; commas / '$' /
- * spaces dropped. "1,650.509" → "1650.50", "$12" → "12", "1.2.3" → "1.23".
+ * What the user may have typed so far, cleaned while typing: digits, ',' and one '.', at most 2 decimals after the '.';
+ * '$' / spaces dropped. "$12" → "12", "1.2.3" → "1.23", "1,650.509" → "1,650.50".
+ * A comma is KEPT as typed and read on Save (parseMoney): changing it while typing made the same keys give two amounts —
+ * "1,234" key by key became "1.23" (STARTER BB-17, black-box retest). A leading minus is kept so Save says it is wrong
+ * instead of saving $5.00 for "-5" (BB-17).
  */
 export function cleanMoneyTyping(text: string): string {
-  let s = text.replace(/[^0-9.]/g, '');
+  const minus = /^\s*[-\u2212]/.test(text) ? '-' : '';
+  let s = text.replace(/[^0-9.,]/g, '');
   const dot = s.indexOf('.');
-  if (dot >= 0) s = s.slice(0, dot + 1) + s.slice(dot + 1).replace(/\./g, '');
+  if (dot >= 0) s = s.slice(0, dot + 1) + s.slice(dot + 1).replace(/[.,]/g, '');
   const [whole, dec] = s.split('.');
   const w = (whole ?? '').replace(/^0+(?=\d)/, '');
-  return dec === undefined ? w : `${w}.${dec.slice(0, 2)}`;
+  return minus + (dec === undefined ? w : `${w}.${dec.slice(0, 2)}`);
 }
 
 export type MoneyParse = { cents: number | null; error?: 'invalid' | 'tooLarge' };
 
-/** Field text → cents. Empty → null (no error: "required" is the screen's rule). */
+/**
+ * Field text → cents. Empty → null (no error: "required" is the screen's rule). Commas (BB-17): groups of three are
+ * thousands ("1,234" → 1234, "1,234.56"); one comma with at most 2 digits after it and no '.' is the decimal point
+ * ("12,50" → 12.50, "12," → 12); any other comma is an error, never a silent guess.
+ */
 export function parseMoney(text: string): MoneyParse {
-  const s = text.replace(/[\s,$]/g, '');
+  let s = text.replace(/[\s$]/g, '');
   if (s === '') return { cents: null };
+  if (/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(s)) s = s.replace(/,/g, '');
+  else if (/^\d*,\d{0,2}$/.test(s)) s = s.replace(',', '.');
   if (!/^\d*(\.\d{0,2})?$/.test(s) || s === '.') return { cents: null, error: 'invalid' };
   const [whole, dec = ''] = s.split('.');
   const cents = Number(whole || '0') * 100 + Number(dec.padEnd(2, '0'));

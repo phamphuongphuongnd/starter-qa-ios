@@ -3,7 +3,10 @@
     "title": "Notes",
     "new": "New note",
     "emptyTitle": "No notes yet",
-    "emptyBody": "Add your first note. It stays on this phone."
+    "emptyBody": "Add your first note. It stays on this phone.",
+    "tipTitle": "Tip",
+    "tipBody": "Tap a note to change it, add a photo or delete it.",
+    "tipOk": "Got it"
   },
   "edit": {
     "newTitle": "New note",

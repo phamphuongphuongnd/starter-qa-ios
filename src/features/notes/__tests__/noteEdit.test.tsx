@@ -155,12 +155,26 @@ describe('new note — required fields (Save is never disabled)', () => {
     expect(announce).toHaveBeenLastCalledWith('That amount is too large');
   });
 
-  it('the amount field keeps only what a price can be (letters, "$", commas and a third decimal dropped)', async () => {
+  it('the amount field keeps only what a price can be (letters, "$" and a third decimal dropped; commas kept and read on Save — BB-17)', async () => {
     const c = await render(<NoteEditScreen id={null} />);
     await fill(c, { amount: '$1,650.509' });
-    expect(byId(c, 'field-amount').props.value).toBe('1650.50');
+    expect(byId(c, 'field-amount').props.value).toBe('1,650.50');
     await fill(c, { amount: 'abc' });
     expect(byId(c, 'field-amount').props.value).toBe('');
+  });
+
+  it('BB-17: "1,234" saves $1,234.00 and "12,50" saves $12.50; "1,2345" is refused under the field', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    await fill(c, { title: 'A', amount: '1,234' });
+    await save(c);
+    const bad = await render(<NoteEditScreen id={null} />);
+    await fill(bad, { title: 'B', amount: '1,2345' });
+    await save(bad);
+    expect(texts(bad)).toContain('Enter an amount like 12.50');
+    const d = await render(<NoteEditScreen id={null} />);
+    await fill(d, { title: 'C', amount: '12,50' });
+    await save(d);
+    expect(listNotes(appDeps.db).map((n) => n.amountCents).sort((x, y) => x! - y!)).toEqual([1250, 123400]);
   });
 
   it('a date after today is refused; today is fine', async () => {
@@ -175,19 +189,28 @@ describe('new note — required fields (Save is never disabled)', () => {
     expect(listNotes(appDeps.db).map((n) => n.date)).toEqual([today()]);
   });
 
-  it('too long: the counter shows from near the limit and turns red past it; 81 / 2001 characters are refused', async () => {
+  it('too long: the counter shows the REAL limit from near it (BB-05: said "81 / 100"); 81 / 2001 characters are refused', async () => {
     const c = await render(<NoteEditScreen id={null} />);
     await fill(c, { title: 'x'.repeat(69) });
-    expect(texts(c).some((s) => s.endsWith('/ 100'))).toBe(false);
+    expect(texts(c).some((s) => s.endsWith('/ 80'))).toBe(false);
     await fill(c, { title: 'x'.repeat(81), body: 'y'.repeat(2001) });
-    expect(texts(c)).toEqual(expect.arrayContaining(['81 / 100', '2001 / 2200']));
-    expect(allByLabel(c, '81 of 100 characters')).toHaveLength(1);
+    expect(texts(c)).toEqual(expect.arrayContaining(['81 / 80', '2001 / 2000']));
+    expect(allByLabel(c, '81 of 80 characters')).toHaveLength(1);
     await save(c);
     expect(texts(c)).toEqual(expect.arrayContaining(['Use 80 characters or fewer', 'Use 2000 characters or fewer']));
     expect(lastFocused()).toBe('field-title');
     await fill(c, { title: 'x'.repeat(80), body: 'y'.repeat(2000) });
     await save(c);
     expect(listNotes(appDeps.db)).toHaveLength(1);
+  });
+
+  it('BB-08: an emoji is ONE character — 79 letters + 1 emoji is 80: counted "80 / 80" and saved', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    const title = 'x'.repeat(79) + '\u{1F600}';
+    await fill(c, { title });
+    expect(texts(c)).toContain('80 / 80');
+    await save(c);
+    expect(listNotes(appDeps.db).map((n) => n.title)).toEqual([title]);
   });
 
   it("the service's own refusal (clock moved since the screen opened) shows under its field too", async () => {

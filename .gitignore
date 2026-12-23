@@ -50,3 +50,4 @@ qa/perf-data/
 # QA builds and device output (large)
 *.apk
 qa/android/apk/
+qa/android/out/

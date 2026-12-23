@@ -207,7 +207,7 @@ describe('actions weekly backup (A010)', () => {
     const a = actionsFor(p);
     expect(await a.actions.turnOnWeekly('pw')).toBe(true);
     expect(getDeviceValue(p.deps.db, DEVICE_KEYS.backupKey)).toMatch(/"iterations":1000/);
-    expect(a.port.names).toEqual(['Starter-backup-2026-12-23-1000.starterbackup']);
+    expect(a.port.names).toEqual(['Starter-backup-weekly-2026-12-23-1000.starterbackup']);
     expect(a.actions.weeklyStatus()).toEqual({ mode: 'weekly', folderLabel: 'Weekly (Drive)', failedAt: null, hasPassword: true });
 
     const q = phone();

@@ -116,19 +116,51 @@ mkdir -p "$OUT/png"
 BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
 EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
 RUNTIME_ID=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; print(r[-1]['identifier'])")
-TYPE=$(xcrun simctl list devicetypes -j | DEVICE="${DEVICE:-iPhone 16}" python3 -c "import json,sys,os; n=os.environ['DEVICE']; t=json.load(sys.stdin)['devicetypes']; d=[x for x in t if x['name']==n] or [x for x in t if x['name'].startswith(n)]; print(d[-1]['identifier'] if d else '')")
-if [ -z "$TYPE" ]; then TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; d=[x for x in json.load(sys.stdin)['devicetypes'] if x['name'].startswith('iPhone')]; print(d[-1]['identifier'])"); fi
+# Device type: only types this runtime supports (iOS 26 dropped e.g. the 1st-gen iPhone SE that a bare "iPhone SE"
+# prefix used to pick: `simctl create` failed and the lane never booted). Candidates in order: the lane's DEVICE, then
+# "iPhone 16e" (smallest current iPhone), then "iPhone 16", then the runtime's last iPhone. A candidate that cannot be
+# created or does not finish booting (after one shutdown + erase + boot retry) is dropped for the next one.
+pick_type() {  # $1 = name or name prefix -> "identifier|name" of a type the runtime supports, or nothing
+  N="$1" RT="$RUNTIME_ID" python3 -c "
+import json,os,subprocess
+ls=lambda k: json.loads(subprocess.check_output(['xcrun','simctl','list','-j',k]))[k]
+types=ls('devicetypes'); n=os.environ['N']
+rt=[r for r in ls('runtimes') if r['identifier']==os.environ['RT']][0]
+ok={d['identifier'] for d in rt.get('supportedDeviceTypes',[])} or {d['identifier'] for d in types}
+t=[x for x in types if x['identifier'] in ok]
+d=[x for x in t if x['name']==n] or [x for x in t if x['name'].startswith(n)]
+print(d[-1]['identifier']+'|'+d[-1]['name'] if d else '')"
+}
+booted() {  # $1 = UDID; 600 s bootstatus, then shutdown + erase + boot + 600 s more
+  xcrun simctl boot "$1" 2>/dev/null || true
+  run_capped 600 "$OUT/boot.log" xcrun simctl bootstatus "$1" -b && return 0
+  echo "::warning::$LANE: bootstatus did not finish on $2 - shutdown + erase + boot again"
+  xcrun simctl shutdown "$1" 2>/dev/null || true
+  xcrun simctl erase "$1" 2>/dev/null || true
+  xcrun simctl boot "$1" 2>/dev/null || true
+  run_capped 600 "$OUT/boot2.log" xcrun simctl bootstatus "$1" -b
+}
 # Only this lane's simulator runs (a previous lane's leftovers would slow this one down).
 xcrun simctl shutdown all 2>/dev/null || true
-UDID=$(xcrun simctl create "qa-$LANE" "$TYPE" "$RUNTIME_ID")
-xcrun simctl boot "$UDID"
-run_capped 600 "$OUT/boot.log" xcrun simctl bootstatus "$UDID" -b || echo "::warning::$LANE: bootstatus did not finish"
+WANT="${DEVICE:-iPhone 16}"; UDID=""; TYPE_NAME=""
+for CAND in "$WANT" "iPhone 16e" "iPhone 16" "iPhone"; do
+  PT=$(pick_type "$CAND"); [ -z "$PT" ] && { echo "$LANE: no device type for '$CAND' on $RUNTIME_ID"; continue; }
+  TYPE="${PT%%|*}"; TYPE_NAME="${PT#*|}"
+  echo "$LANE: device type $TYPE_NAME ($TYPE), runtime $RUNTIME_ID" | tee -a "$OUT/device.txt"
+  UDID=$(xcrun simctl create "qa-$LANE" "$TYPE" "$RUNTIME_ID" 2>>"$OUT/boot.log") || UDID=""
+  [ -z "$UDID" ] && { echo "::warning::$LANE: could not create $TYPE_NAME"; continue; }
+  booted "$UDID" "$TYPE_NAME" && break
+  echo "::warning::$LANE: $TYPE_NAME did not boot - trying the next device type"
+  xcrun simctl shutdown "$UDID" 2>/dev/null || true; xcrun simctl delete "$UDID" 2>/dev/null || true; UDID=""
+done
+[ -z "$UDID" ] && { echo "::error::$LANE: no simulator could be created and booted"; exit 1; }
+case "$TYPE_NAME" in "$WANT"*) ;; *) echo "::warning::$LANE: ran on $TYPE_NAME, not $WANT"; echo "ran on $TYPE_NAME, not $WANT" >> "$OUT/warnings.txt";; esac
 run_capped 300 "$OUT/install.log" xcrun simctl install "$UDID" "$APP" || { echo "::error::$LANE: install failed"; xcrun simctl delete "$UDID"; exit 1; }
 DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)
 # `simctl openurl` without the "Open in …?" question for the app's own scheme (the flows still answer it when it comes).
 SCHEME=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$APP/Info.plist" 2>/dev/null || true)
 [ -n "$SCHEME" ] && run_capped 60 "$OUT/scheme.log" xcrun simctl spawn "$UDID" defaults write com.apple.launchservices.schemeapproval "com.apple.CoreSimulator.CoreSimulatorBridge-->$SCHEME" -string "$BUNDLE" || true
-{ echo "Files app installed: $(xcrun simctl listapps "$UDID" 2>/dev/null | grep -c com.apple.DocumentsApp)"; xcrun simctl list runtimes | grep -i ios | tail -1; } > "$OUT/env.txt" 2>&1 || true
+{ echo "Files app installed: $(xcrun simctl listapps "$UDID" 2>/dev/null | grep -c com.apple.DocumentsApp)"; xcrun simctl list runtimes | grep -i ios | tail -1; cat "$OUT/device.txt"; } > "$OUT/env.txt" 2>&1 || true
 START=$(date +%s)
 FAILS=0; RETRIED=0; RAN=0
 if [ -f "$DIR/prepare.sh" ]; then

@@ -20,6 +20,7 @@ import { act } from 'react';
 import { appDeps } from '@/db/app';
 import { insertNote } from '@/db/repos/notes';
 import { updateSettings } from '@/db/repos/settings';
+import { showTipsAgain } from '@/db/services/appSettings';
 import { routes } from '@/routes';
 
 import { allByLabel, allById, byId, doubleTap, flat, render, silentButtons, tap, tapLink, texts, unmount, written } from '../../settings/testing/harness';
@@ -66,6 +67,25 @@ describe('Home — empty', () => {
     expect(nav.push).toHaveBeenLastCalledWith(routes.newNote());
     await tapLink(byId(c, 'new-note'));
     expect(nav.push).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Home — the tip (BB-41: "Show tips again" had no tip to show)', () => {
+  it('shows until "Got it", then never again; "Show tips again" brings it back — empty Home and with notes', async () => {
+    updateSettings(appDeps.db, { seenTips: [] });
+    const c = await render(<HomeScreen />);
+    expect(texts(c)).toContain('Tap a note to change it, add a photo or delete it.');
+    await tap(byId(c, 'tip-ok'));
+    await written(['settings']);
+    expect(texts(c)).not.toContain('Tap a note to change it, add a photo or delete it.');
+    add({ title: 'Lunch', date: '2026-12-14' });
+    await unmount();
+    const again = await render(<HomeScreen />);
+    expect(texts(again)).not.toContain('Tap a note to change it, add a photo or delete it.');
+    await act(async () => showTipsAgain(appDeps));
+    await written(['settings']);
+    expect(texts(again)).toContain('Tap a note to change it, add a photo or delete it.');
+    expect(texts(again)).toContain('Lunch');
   });
 });
 

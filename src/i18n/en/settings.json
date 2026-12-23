@@ -73,7 +73,7 @@
     "weekly": "Automatic backup (weekly)",
     "weeklyHint": "Saves a backup to a folder you choose every week and keeps the newest 3.",
     "weeklyTo": "To: {{folder}}",
-    "weeklyLocked": "Locked with the password above",
+    "weeklyLocked": "Locked with the password set when you turned it on",
     "weeklyOn": "Weekly backup is on",
     "weeklyFailed": "Couldn't reach the backup folder. Choose it again.",
     "internalStorage": "Internal storage",
