@@ -24,6 +24,13 @@ name: tour
       id: "tab-index"
     timeout: 30000
 - takeScreenshot: ${P}-02-home-empty
+# B-19: the empty Home scrolls, so its own "New note" button can come out from under the tab bar (largest text).
+- scrollUntilVisible:
+    element:
+      id: "empty-new-note"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: ${P}-02b-home-empty-button
 - tapOn:
     id: "new-note"
 - extendedWaitUntil:
@@ -127,11 +134,18 @@ name: tour
     centerElement: true
 - tapOn:
     id: "row-delete-all"
+# id of the screen's scroll view ("Delete all data" is also the Settings row's label).
 - extendedWaitUntil:
     visible:
-      id: "delete-confirm"
+      id: "delete-all"
     timeout: 15000
 - takeScreenshot: ${P}-11-delete-all
+# Small iPhone + largest text: the confirm box is on page 2 (run 51297653598, iPhone SE 3rd gen).
+- scrollUntilVisible:
+    element:
+      id: "delete-confirm"
+    direction: DOWN
+    centerElement: true
 - tapOn:
     id: "nav-back"
 - scrollUntilVisible:
@@ -141,11 +155,16 @@ name: tour
     centerElement: true
 - tapOn:
     id: "row-backup"
+# The top card's line (only on this screen): on a small iPhone + largest text the password box is below the fold.
 - extendedWaitUntil:
-    visible:
-      id: "backup-password"
+    visible: ".*Your notes, photos and settings.*"
     timeout: 15000
 - takeScreenshot: ${P}-12-backup
+- scrollUntilVisible:
+    element:
+      id: "backup-password"
+    direction: DOWN
+    centerElement: true
 - scrollUntilVisible:
     element:
       id: "back-up-now"
