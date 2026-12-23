@@ -1,0 +1,61 @@
+appId: com.mandaglobalvn.starter
+name: core-15-edit-delete
+---
+# ST-97: a note is edited (title changed, saved, shown on Home) then deleted (Cancel keeps it, Delete removes it).
+- runFlow: ../../helpers/first-open.yaml
+- runFlow:
+    file: ../../helpers/add-note.yaml
+    env:
+      TITLE: "Milk and bread"
+- tapOn:
+    id: "note-1"
+- extendedWaitUntil:
+    visible:
+      id: "field-title"
+    timeout: 15000
+- tapOn:
+    id: "field-title"
+- eraseText: 40
+- inputText: "Rice and eggs"
+- scrollUntilVisible:
+    element:
+      id: "save"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "save"
+- extendedWaitUntil:
+    visible: ".*Rice and eggs.*"
+    timeout: 15000
+- assertNotVisible: ".*Milk and bread.*"
+- takeScreenshot: 15-home-edited
+# Delete: Cancel keeps the note, Delete removes it.
+- tapOn:
+    id: "note-1"
+- scrollUntilVisible:
+    element:
+      id: "delete"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "delete"
+- extendedWaitUntil:
+    visible: "Delete this note?"
+    timeout: 10000
+- takeScreenshot: 15-delete-ask
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Delete this note?"
+    timeout: 10000
+- assertVisible:
+    id: "delete"
+- tapOn:
+    id: "delete"
+- extendedWaitUntil:
+    visible: "Delete this note?"
+    timeout: 10000
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "No notes yet"
+    timeout: 15000
+- takeScreenshot: 15-home-after-delete

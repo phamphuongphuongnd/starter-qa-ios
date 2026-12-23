@@ -1,0 +1,64 @@
+diff --git a/node_modules/react-native/Libraries/ReactNative/BridgelessUIManager.js b/node_modules/react-native/Libraries/ReactNative/BridgelessUIManager.js
+index 0db6d34..a37bf46 100644
+--- a/node_modules/react-native/Libraries/ReactNative/BridgelessUIManager.js
++++ b/node_modules/react-native/Libraries/ReactNative/BridgelessUIManager.js
+@@ -29,6 +29,10 @@ function raiseSoftError(methodName: string, details?: string): void {
+ const getUIManagerConstants: ?() => {[viewManagerName: string]: Object} =
+   global.RN$LegacyInterop_UIManager_getConstants;
+ 
++// patch-package (A002 Henna Trace, cold start): the full constants map builds the view config of EVERY eager view
++// manager on the JS thread. It is now fetched only when something really needs it (getConstants()); single view
++// configs come from getConstantsForViewManager (Android) — see getViewManagerConfig and the end of this file.
++let fullConstantsLoaded = false;
+ const getUIManagerConstantsCached = (function () {
+   let wasCalledOnce = false;
+   let result: {[viewManagerName: string]: Object} = {};
+@@ -36,10 +40,13 @@ const getUIManagerConstantsCached = (function () {
+     if (!wasCalledOnce) {
+       result = nullthrows(getUIManagerConstants)();
+       wasCalledOnce = true;
++      fullConstantsLoaded = true;
++      applyFullConstants(result);
+     }
+     return result;
+   };
+ })();
++const lazyViewConfigs: {[viewManagerName: string]: Object} = {};
+ 
+ const getConstantsForViewManager: ?(viewManagerName: string) => ?Object =
+   global.RN$LegacyInterop_UIManager_getConstantsForViewManager;
+@@ -267,7 +274,10 @@ const UIManagerJS: UIManagerJSInterface & {[string]: any} = {
+   ...UIManagerJSUnusedInNewArchAPIs,
+   getViewManagerConfig: (viewManagerName: string): unknown => {
+     if (getUIManagerConstants) {
+-      const constants = getUIManagerConstantsCached();
++      const constants =
++        fullConstantsLoaded || !UIManagerJS.getConstantsForViewManager
++          ? getUIManagerConstantsCached()
++          : lazyViewConfigs;
+       if (
+         !constants[viewManagerName] &&
+         UIManagerJS.getConstantsForViewManager
+@@ -396,13 +406,17 @@ const UIManagerJS: UIManagerJSInterface & {[string]: any} = {
+   },
+ };
+ 
+-if (getUIManagerConstants) {
+-  Object.keys(getUIManagerConstantsCached()).forEach(viewConfigName => {
+-    UIManagerJS[viewConfigName] = getUIManagerConstantsCached()[viewConfigName];
++// patch-package (A002): this ran at module load — the full constants map (every eager view manager) plus, through
++// the `{...UIManagerImpl}` spread in UIManager.js, one getConstantsForViewManager per lazy view manager (48 calls;
++// ~120 ms of JS thread on an emulator before the app's first module). Now done the first time the full map is fetched. Only the
++// deprecated `UIManager.<ViewManagerName>` property access loses its pre-filled value.
++function applyFullConstants(constants: {[viewManagerName: string]: Object}) {
++  Object.keys(constants).forEach(viewConfigName => {
++    UIManagerJS[viewConfigName] = constants[viewConfigName];
+   });
+ 
+-  if (UIManagerJS.getConstants().ViewManagerNames) {
+-    UIManagerJS.getConstants().ViewManagerNames.forEach(viewManagerName => {
++  if (constants.ViewManagerNames) {
++    constants.ViewManagerNames.forEach(viewManagerName => {
+       defineLazyObjectProperty(UIManagerJS, viewManagerName, {
+         get: () =>
+           nullthrows(UIManagerJS.getConstantsForViewManager)(viewManagerName),

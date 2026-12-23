@@ -1,0 +1,10 @@
+appId: com.mandaglobalvn.starter
+name: dismiss-open-dialog
+---
+# Run by run-lane.sh before a flow's retry: a system "Open in “Starter”?" prompt that arrived late stays up over the app
+# (a relaunch does not remove it) and would fail the retry at its first assertion. Cancel it, optional.
+- runFlow:
+    when:
+      visible: "Open in .*"
+    commands:
+      - tapOn: "Cancel"

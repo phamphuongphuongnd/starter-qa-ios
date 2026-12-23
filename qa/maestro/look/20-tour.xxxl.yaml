@@ -1,0 +1,8 @@
+appId: com.mandaglobalvn.starter
+name: look-20-tour.xxxl
+---
+# Every screen once (qa/helpers/tour.yaml), look from the file name (run-lane.sh: *.dark = dark, *.xxxl = largest text).
+- runFlow:
+    file: ../../helpers/tour.yaml
+    env:
+      P: "look-xxxl"

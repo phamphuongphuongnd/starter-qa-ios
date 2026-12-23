@@ -1,0 +1,43 @@
+appId: com.mandaglobalvn.starter
+name: core-10-first-note
+---
+# Fresh install: first-open screen → "Get started" → Home (empty) → "New note" → Save without a title shows the
+# required-field error (form pattern, nothing saved) → title → Save → back on Home with the note.
+# STARTER: replace with the app's own first flow (its first screen, its main "add" form).
+- runFlow: ../../helpers/first-open.yaml
+- assertVisible: "No notes yet"
+- takeScreenshot: 10-home-empty
+- tapOn:
+    id: "new-note"
+- extendedWaitUntil:
+    visible:
+      id: "field-title"
+    timeout: 15000
+- takeScreenshot: 10-new-note
+- scrollUntilVisible:
+    element:
+      id: "save"
+    direction: DOWN
+- tapOn:
+    id: "save"
+- extendedWaitUntil:
+    visible: "Enter a title"
+    timeout: 10000
+- takeScreenshot: 10-title-required
+- tapOn:
+    id: "field-title"
+- inputText: "Milk and bread"
+- scrollUntilVisible:
+    element:
+      id: "save"
+    direction: DOWN
+- tapOn:
+    id: "save"
+- extendedWaitUntil:
+    visible: "Milk and bread"
+    timeout: 15000
+- assertVisible:
+    id: "tab-index"
+    selected: true
+- assertNotVisible: "No notes yet"
+- takeScreenshot: 10-home-one-note

@@ -1,0 +1,14 @@
+diff --git a/node_modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt b/node_modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt
+index 0000000..0000000 100644
+--- a/node_modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt
++++ b/node_modules/expo/android/src/main/java/expo/modules/ReactActivityDelegateWrapper.kt
+@@ -242,6 +242,9 @@ class ReactActivityDelegateWrapper(
+   }
+ 
+   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
++    // [henna-patch] After Android killed the process in a picker / camera, React delivers this result before Expo's
++    // AppContext listens and it is lost. Keep a copy: a new AppContext replays it (ActivityResultsManager).
++    expo.modules.kotlin.activityresult.HennaIncomingResults.record(requestCode, resultCode, data)
+     /**
+      * Workaround for a problem when results from [onActivityResult] are not properly delivered to modules.
+      * It happens when Android kills the [Activity] upon low memory scenario and recreates it later on.

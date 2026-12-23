@@ -1,0 +1,190 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { font, segmentedLayout, useTheme } from '@/theme';
+
+import { haptics } from './haptics';
+import { Icon, type IconName } from './icons/Icon';
+import { useSpokenToggle } from './spokenToggle';
+import { TOUCH_MIN } from './touch';
+import { Txt } from './Txt';
+
+export interface SegmentOption<T extends string> {
+  value: T;
+  label: string;
+  icon?: IconName;
+}
+
+/**
+ * Segmented control ("All | Favorites", "Colored | Lines", "Yes | Not yet", A4 / Letter): sunken pill, the chosen option
+ * raised. Each option is a 48 dp radio. When a label no longer fits its share of the width the options stack.
+ */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  accessibilityLabel,
+  style,
+}: {
+  options: readonly SegmentOption<T>[];
+  value: T;
+  onChange: (v: T) => void;
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors } = useTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const [own, setOwn] = useState<number | null>(null);
+  const longest = Math.max(...options.map((o) => o.label.length + (o.icon ? 3 : 0)));
+  const row = segmentedLayout(own ?? width - 32, fontScale, options.length, longest) === 'row';
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={accessibilityLabel}
+      onLayout={(e) => setOwn(e.nativeEvent.layout.width)}
+      style={[styles.track, { backgroundColor: colors.surfaceSunken }, row && styles.trackRow, style]}
+    >
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            onPress={() => {
+              if (on) return;
+              haptics.tick();
+              onChange(o.value);
+            }}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on, checked: on }}
+            accessibilityLabel={o.label}
+            style={[styles.seg, row && styles.segRow]}
+          >
+            <View style={styles.pill}>
+              {/* A view of its own: Android drops the round corners of a view that gets its ground later (seen on API 37). */}
+              {on ? <View style={[StyleSheet.absoluteFill, styles.pillOn, { backgroundColor: colors.surface, boxShadow: '0 1px 3px ' + colors.screentone }]} /> : null}
+              {o.icon ? <Icon name={o.icon} size={18} color={on ? colors.ink : colors.inkMuted} /> : null}
+              <Txt style={[font(800, 14, 18), styles.segText, { color: on ? colors.ink : colors.inkMuted }]}>{o.label}</Txt>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** The switch drawing (52 × 32). Use `Switch` alone, or a `ListRow` with `switchValue` so the whole row toggles. */
+export function SwitchTrack({ value }: { value: boolean }) {
+  const { colors, fixed } = useTheme();
+  const [x] = useState(() => new Animated.Value(value ? 1 : 0));
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    Animated.timing(x, { toValue: value ? 1 : 0, duration: 150, useNativeDriver: true }).start();
+  }, [value, x]);
+  return (
+    <View style={[styles.sw, value ? { backgroundColor: colors.primary, borderColor: colors.primary } : { backgroundColor: colors.surfaceSunken, borderColor: colors.lineStrong }]}>
+      <Animated.View
+        style={[
+          styles.thumb,
+          {
+            backgroundColor: value ? fixed.onGlass : colors.lineStrong,
+            transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [2, 22] }) }, { scale: x.interpolate({ inputRange: [0, 1], outputRange: [20 / 24, 1] }) }],
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
+/** Switch on its own (S-05 "Shading"), 48 dp high. */
+export function Switch({ value, onValueChange, disabled, accessibilityLabel, testID }: { value: boolean; onValueChange: (v: boolean) => void; disabled?: boolean; accessibilityLabel: string; testID?: string }) {
+  const speak = useSpokenToggle(value);
+  return (
+    <Pressable
+      testID={testID}
+      onPress={() => {
+        haptics.tick();
+        speak();
+        onValueChange(!value);
+      }}
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked: value, disabled: !!disabled }}
+      style={[styles.swFrame, disabled && { opacity: 0.4 }]}
+    >
+      <SwitchTrack value={value} />
+    </Pressable>
+  );
+}
+
+/** Radio dot. Decorative — the row is the radio. */
+export function RadioDot({ on }: { on: boolean }) {
+  const { colors } = useTheme();
+  return <View style={[styles.radio, { borderColor: on ? colors.primary : colors.lineStrong }]}>{on ? <View style={[styles.radioIn, { backgroundColor: colors.primary }]} /> : null}</View>;
+}
+
+/** A choice in a picker sheet (S-19 "Default line colour"): `leading` swatch, label, radio on the right; the whole row (≥ 56 dp) is the target. */
+export function RadioRow({ label, detail, selected, onPress, leading, testID }: { label: string; detail?: string; selected: boolean; onPress: () => void; leading?: ReactNode; testID?: string }) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={() => {
+        haptics.tick();
+        onPress();
+      }}
+      accessibilityRole="radio"
+      accessibilityState={{ selected, checked: selected }}
+      accessibilityLabel={detail ? `${label}, ${detail}` : label}
+      style={({ pressed }) => [styles.radioRow, { opacity: pressed ? 0.7 : 1 }]}
+    >
+      {leading}
+      <View style={styles.flex}>
+        <Txt variant="bodyStrong">{label}</Txt>
+        {detail ? (
+          <Txt variant="caption" color="inkMuted">
+            {detail}
+          </Txt>
+        ) : null}
+      </View>
+      <RadioDot on={selected} />
+    </Pressable>
+  );
+}
+
+/** Colour disc (overlay line colour, Chibi maker hair colour…). `selected` = cherry ring. Pressable when `onPress`: a 48 dp radio. */
+export function ColorSwatch({ color, size = 32, selected, onPress, accessibilityLabel }: { color: string; size?: number; selected?: boolean; onPress?: () => void; accessibilityLabel?: string }) {
+  const { colors } = useTheme();
+  const disc = (
+    <View style={{ padding: 2, borderWidth: 2, borderRadius: size, borderColor: selected ? colors.primary : 'transparent' }}>
+      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color, borderWidth: 1, borderColor: colors.lineStrong }} />
+    </View>
+  );
+  if (!onPress) return <View importantForAccessibility="no-hide-descendants">{disc}</View>;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityLabel={accessibilityLabel} accessibilityState={{ selected: !!selected, checked: !!selected }} style={styles.swatch}>
+      {disc}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1, minWidth: 0 },
+  track: { borderRadius: 24, paddingHorizontal: 4 },
+  trackRow: { flexDirection: 'row' },
+  seg: { minHeight: TOUCH_MIN, paddingVertical: 4 },
+  segRow: { flex: 1 },
+  pillOn: { borderRadius: 20 },
+  pill: { flexGrow: 1, minHeight: 40, borderRadius: 20, paddingHorizontal: 8, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  segText: { textAlign: 'center', flexShrink: 1 },
+  sw: { width: 52, height: 32, borderRadius: 16, borderWidth: 2, justifyContent: 'center' },
+  thumb: { width: 24, height: 24, borderRadius: 12 },
+  swFrame: { minHeight: TOUCH_MIN, minWidth: 52, justifyContent: 'center' },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  radioIn: { width: 10, height: 10, borderRadius: 5 },
+  radioRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8 },
+  swatch: { width: TOUCH_MIN, height: TOUCH_MIN, alignItems: 'center', justifyContent: 'center' },
+});

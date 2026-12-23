@@ -1,0 +1,47 @@
+appId: com.mandaglobalvn.starter
+name: core-25-theme-dark
+---
+# ST-82: Settings → Theme → Dark changes every screen at once (simulator stays light); back to "Same as phone".
+- runFlow: ../../helpers/open-app.yaml
+- tapOn:
+    id: "tab-settings"
+- extendedWaitUntil:
+    visible:
+      id: "row-theme"
+    timeout: 15000
+- tapOn:
+    id: "row-theme"
+- extendedWaitUntil:
+    visible:
+      id: "theme-dark"
+    timeout: 10000
+- tapOn:
+    id: "theme-dark"
+- extendedWaitUntil:
+    notVisible:
+      id: "theme-system"
+    timeout: 10000
+- assertVisible: ".*Dark.*"
+- takeScreenshot: 25-settings-dark
+- tapOn:
+    id: "tab-index"
+- extendedWaitUntil:
+    visible:
+      id: "new-note"
+    timeout: 10000
+- takeScreenshot: 25-home-dark
+- tapOn:
+    id: "tab-settings"
+- tapOn:
+    id: "row-theme"
+- extendedWaitUntil:
+    visible:
+      id: "theme-system"
+    timeout: 10000
+- tapOn:
+    id: "theme-system"
+- extendedWaitUntil:
+    notVisible:
+      id: "theme-dark"
+    timeout: 10000
+- assertVisible: ".*Same as phone.*"

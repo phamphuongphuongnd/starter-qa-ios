@@ -1,0 +1,144 @@
+appId: com.mandaglobalvn.starter
+name: tour
+---
+# env P (screenshot prefix: one per look, run-lane.sh copies every PNG flat into png/). A fresh install, every screen of the
+# starter once: first open, Home empty, note form (empty + required-field error), Home with a note, edit, Settings (top +
+# bottom), theme sheet, Backup & restore + "where" sheet, Delete all data, Privacy & about. Read-only: nothing is saved
+# except one note. Works at the largest text size: every tap target is scrolled to first.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "get-started"
+    timeout: 60000
+- takeScreenshot: ${P}-01-onboarding
+- scrollUntilVisible:
+    element:
+      id: "get-started"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "get-started"
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 30000
+- takeScreenshot: ${P}-02-home-empty
+- tapOn:
+    id: "new-note"
+- extendedWaitUntil:
+    visible:
+      id: "field-title"
+    timeout: 15000
+- takeScreenshot: ${P}-03-note-new
+- scrollUntilVisible:
+    element:
+      id: "save"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "save"
+- extendedWaitUntil:
+    visible: "Enter a title"
+    timeout: 10000
+- takeScreenshot: ${P}-04-note-required
+- tapOn:
+    id: "field-title"
+- inputText: "Milk and bread"
+- scrollUntilVisible:
+    element:
+      id: "save"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "save"
+- extendedWaitUntil:
+    visible:
+      id: "note-1"
+    timeout: 15000
+- takeScreenshot: ${P}-05-home-one-note
+- tapOn:
+    id: "note-1"
+- extendedWaitUntil:
+    visible:
+      id: "delete"
+    timeout: 15000
+- takeScreenshot: ${P}-06-note-edit
+- tapOn:
+    id: "nav-back"
+- extendedWaitUntil:
+    visible:
+      id: "tab-settings"
+    timeout: 15000
+- tapOn:
+    id: "tab-settings"
+- extendedWaitUntil:
+    visible:
+      id: "row-theme"
+    timeout: 15000
+- takeScreenshot: ${P}-07-settings-top
+- tapOn:
+    id: "row-theme"
+- extendedWaitUntil:
+    visible:
+      id: "theme-dark"
+    timeout: 10000
+- takeScreenshot: ${P}-08-theme-sheet
+- tapOn:
+    id: "theme-system"
+- extendedWaitUntil:
+    notVisible:
+      id: "theme-dark"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "row-about"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: ${P}-09-settings-bottom
+- tapOn:
+    id: "row-about"
+- extendedWaitUntil:
+    visible: "No account. No ads. No internet."
+    timeout: 15000
+- takeScreenshot: ${P}-10-about
+- tapOn:
+    id: "nav-back"
+- scrollUntilVisible:
+    element:
+      id: "row-delete-all"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "row-delete-all"
+- extendedWaitUntil:
+    visible:
+      id: "delete-confirm"
+    timeout: 15000
+- takeScreenshot: ${P}-11-delete-all
+- tapOn:
+    id: "nav-back"
+- scrollUntilVisible:
+    element:
+      id: "row-backup"
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: "row-backup"
+- extendedWaitUntil:
+    visible:
+      id: "backup-password"
+    timeout: 15000
+- takeScreenshot: ${P}-12-backup
+- scrollUntilVisible:
+    element:
+      id: "back-up-now"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "back-up-now"
+- extendedWaitUntil:
+    visible:
+      id: "to-share"
+    timeout: 15000
+- takeScreenshot: ${P}-13-backup-where

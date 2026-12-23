@@ -1,0 +1,42 @@
+{
+  "home": {
+    "title": "Notes",
+    "new": "New note",
+    "emptyTitle": "No notes yet",
+    "emptyBody": "Add your first note. It stays on this phone."
+  },
+  "edit": {
+    "newTitle": "New note",
+    "editTitle": "Edit note",
+    "title": "Title",
+    "amount": "Amount (optional)",
+    "amountHelp": "In dollars, like 12.50",
+    "date": "Date",
+    "dateHelp": "YYYY-MM-DD",
+    "body": "Note",
+    "addPhoto": "Add photo",
+    "changePhoto": "Change photo",
+    "removePhoto": "Remove photo",
+    "delete": "Delete note",
+    "deleteTitle": "Delete this note?",
+    "deleteBody": "The note and its photo will be deleted. This can't be undone.",
+    "saveFailed": "Couldn't save the note. Try again.",
+    "deleteFailed": "Couldn't delete the note. Try again.",
+    "errors": {
+      "required": "Enter a title",
+      "tooLong": "Use {{max}} characters or fewer",
+      "amount": "Enter an amount like 12.50",
+      "tooLarge": "That amount is too large",
+      "date": "Enter a date like 2026-12-21",
+      "future": "The date can't be after today"
+    }
+  },
+  "onboarding": {
+    "lead": "A starter app: copy it, rename it, and build your own on top.",
+    "point1": "Write notes with an amount and a photo",
+    "point2": "Everything stays on this phone",
+    "point3": "Back up to a file or a folder, weekly if you like",
+    "start": "Get started",
+    "failed": "Couldn't save that. Try again."
+  }
+}

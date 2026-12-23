@@ -1,0 +1,18 @@
+appId: com.mandaglobalvn.starter
+name: open-link
+---
+# env LINK, SEE_ID. Opens a deep link (starter://…) and waits for the view with the testID SEE_ID. iOS may ask
+# "Open in “Starter”?" for each link, sometimes more than 15 s late (A003 run 49461533834), so "Open" is tapped again
+# until the screen is there; the last step is mandatory.
+- openLink: ${LINK}
+- repeat:
+    times: 12
+    while:
+      notVisible:
+        id: ${SEE_ID}
+    commands:
+      - tapOn:
+          text: "Open"
+          optional: true
+- assertVisible:
+    id: ${SEE_ID}

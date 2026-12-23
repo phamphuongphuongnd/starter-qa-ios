@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["StarterCryptoModule"]
+  },
+  "android": {
+    "modules": ["com.mandaglobalvn.starter.crypto.StarterCryptoModule"]
+  }
+}

@@ -1,0 +1,154 @@
+diff --git a/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/activityresult/AppContextActivityResultRegistry.kt b/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/activityresult/AppContextActivityResultRegistry.kt
+index 0000000..0000000 100644
+--- a/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/activityresult/AppContextActivityResultRegistry.kt
++++ b/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/activityresult/AppContextActivityResultRegistry.kt
+@@ -205,6 +205,9 @@ class AppContextActivityResultRegistry(
+               // 2.2 launching Activity killed during the process, proceed with fallback callback
+               callbacksAndContract.fallbackCallback.onActivityResult(input, result)
+             }
++            // [henna-patch] delivered: forget the launch.
++            launchedKeys.remove(key)
++            clearPersistedIfIdle()
+           }
+         }
+ 
+@@ -229,6 +232,9 @@ class AppContextActivityResultRegistry(
+         keyToCallbacksAndContract[key] = CallbacksAndContract(fallbackCallback, callback, contract)
+         keyToInputParam[key] = input
+         launchedKeys.add(key)
++        // [henna-patch] Android may kill the process while the picker / camera is open (onHostDestroy never runs):
++        // persist the launch now so its result can be matched after the restart. Cleared once delivered.
++        runCatching { persistInstanceState(activity) }
+ 
+         try {
+           onLaunch(requestCode, contract, input)
+@@ -279,7 +285,13 @@ class AppContextActivityResultRegistry(
+    * Persist the state of the registry.
+    */
+   fun persistInstanceState(context: Context) {
++    // [henna-patch] nothing in flight -> keep nothing (a stale state must not leak into the next start / install).
++    if (launchedKeys.isEmpty()) {
++      clearPersisted(context)
++      return
++    }
+     DataPersistor(context)
++      .addSerializable(HENNA_BUILD_KEY, hennaBuildId(context))
+       .addStringArrayList("launchedKeys", launchedKeys)
+       .addStringToIntMap("keyToRequestCode", keyToRequestCode)
+       .addStringToSerializableMap("keyToParamsForFallbackCallback", keyToInputParam.filter { (key) -> launchedKeys.contains(key) })
+@@ -293,6 +305,11 @@ class AppContextActivityResultRegistry(
+    */
+   fun restoreInstanceState(context: Context) {
+     val dataPersistor = DataPersistor(context)
++    // [henna-patch] nothing saved, or saved by another install / build of the app: ignore it.
++    if (dataPersistor.retrieveSerializable(HENNA_BUILD_KEY) != hennaBuildId(context)) {
++      clearPersisted(context)
++      return
++    }
+ 
+     dataPersistor.retrieveStringArrayList("launchedKeys")?.let { launchedKeys = it }
+     dataPersistor.retrieveStringToSerializableMap("keyToParamsForFallbackCallback")?.let { keyToInputParam.putAll(it) }
+@@ -336,9 +353,27 @@ class AppContextActivityResultRegistry(
+     val key = requestCodeToKey[requestCode] ?: return false
+     val callbacksAndContract = keyToCallbacksAndContract[key]
+     doDispatch(key, resultCode, data, callbacksAndContract)
++    clearPersistedIfIdle()
+     return true
+   }
+ 
++  // [henna-patch] the persisted launch state lives only while a launch is in flight.
++  private fun clearPersistedIfIdle() {
++    if (launchedKeys.isEmpty()) {
++      currentActivityProvider.currentActivity?.let { clearPersisted(it) }
++    }
++  }
++
++  private fun clearPersisted(context: Context) {
++    runCatching {
++      context.getSharedPreferences("expo.modules.kotlin.PersistentDataManager", Context.MODE_PRIVATE).edit().clear().commit()
++    }
++  }
++
++  private fun hennaBuildId(context: Context): String = runCatching {
++    context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime.toString()
++  }.getOrDefault("?")
++
+   /**
+    * This method has three different flows:
+    * 1. main callback available (launcher Activity has not been killed), so resume main flow with results
+@@ -405,3 +440,6 @@ class AppContextActivityResultRegistry(
+     }
+   }
+ }
++
++// [henna-patch]
++private const val HENNA_BUILD_KEY = "hennaBuild"
+diff --git a/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/activityresult/ActivityResultsManager.kt b/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/activityresult/ActivityResultsManager.kt
+index 0000000..0000000 100644
+--- a/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/activityresult/ActivityResultsManager.kt
++++ b/node_modules/expo-modules-core/android/src/main/java/expo/modules/kotlin/activityresult/ActivityResultsManager.kt
+@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger
+  */
+ @OptIn(DelicateCoroutinesApi::class)
+ class ActivityResultsManager(
+-  currentActivityProvider: CurrentActivityProvider
++  private val currentActivityProvider: CurrentActivityProvider
+ ) : AppContextActivityResultCaller, AppCompatActivityAware {
+   /**
+    * Due to the fact that [AppContext] is not coupled directly with the [Activity]'s lifecycle
+@@ -41,14 +41,30 @@ class ActivityResultsManager(
+   init {
+     GlobalScope.launch {
+       withActivityAvailable { activity ->
+-        registry.restoreInstanceState(activity)
++        restoreOnce(activity)
+       }
+     }
+   }
+ 
++  // [henna-patch] Restore once, then dispatch the results that reached the Activity before this AppContext listened
++  // (Android killed the process while a picker / camera was open: React delivered the result to no listener).
++  private var restored = false
++
++  @Synchronized
++  private fun restoreOnce(context: android.content.Context) {
++    if (restored) return
++    restored = true
++    registry.restoreInstanceState(context)
++    HennaIncomingResults.takeAll().forEach { (requestCode, resultCode, data) ->
++      registry.dispatchResult(requestCode, resultCode, data)
++    }
++  }
++
+   // region Lifecycle
+ 
+   fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
++    HennaIncomingResults.take(requestCode)
++    currentActivityProvider.currentActivity?.let { restoreOnce(it) }
+     registry.dispatchResult(requestCode, resultCode, data)
+   }
+ 
+@@ -96,3 +112,23 @@ class ActivityResultsManager(
+ 
+   // endregion
+ }
++
++/** [henna-patch] Results the Activity received, kept until an AppContext takes them (see ReactActivityDelegateWrapper). */
++object HennaIncomingResults {
++  private val results = ArrayList<Triple<Int, Int, Intent?>>()
++
++  @JvmStatic
++  fun record(requestCode: Int, resultCode: Int, data: Intent?) {
++    synchronized(results) {
++      results.removeAll { it.first == requestCode }
++      results.add(Triple(requestCode, resultCode, data))
++      while (results.size > 4) results.removeAt(0)
++    }
++  }
++
++  fun take(requestCode: Int) {
++    synchronized(results) { results.removeAll { it.first == requestCode } }
++  }
++
++  fun takeAll(): List<Triple<Int, Int, Intent?>> = synchronized(results) { results.toList().also { results.clear() } }
++}

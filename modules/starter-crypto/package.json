@@ -1,0 +1,6 @@
+{
+  "name": "starter-crypto",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Backup crypto in native code, off the JS thread: PBKDF2-HMAC-SHA256 (B-101), raw DEFLATE + CRC-32, AES-256-GCM, SHA-256 (perf2: a 3-year backup took ~24 s of blocked JS on a Galaxy A13)."
+}

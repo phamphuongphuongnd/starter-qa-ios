@@ -1,0 +1,49 @@
+appId: com.mandaglobalvn.starter
+name: core-20-settings-backup
+---
+# Settings tab → Backup & restore: "Last backup: Never", "Back up now" offers a folder or the share sheet; closing the
+# sheet changes nothing; Back returns to Settings. Keeps the note of 10-first-note (no clearState).
+- runFlow: ../../helpers/open-app.yaml
+- tapOn:
+    id: "tab-settings"
+- extendedWaitUntil:
+    visible:
+      id: "row-backup"
+    timeout: 15000
+- assertVisible:
+    id: "tab-settings"
+    selected: true
+- takeScreenshot: 20-settings
+- tapOn:
+    id: "row-backup"
+- extendedWaitUntil:
+    visible:
+      id: "back-up-now"
+    timeout: 15000
+- assertVisible: "Last backup: Never"
+- assertNotVisible:
+    id: "tab-settings"
+- takeScreenshot: 20-backup
+- tapOn:
+    id: "back-up-now"
+- extendedWaitUntil:
+    visible:
+      id: "to-share"
+    timeout: 15000
+- assertVisible:
+    id: "to-folder"
+- takeScreenshot: 20-backup-where
+# The scrim above the sheet closes it (the sheet's grab bar only drags).
+- tapOn:
+    point: "50%,8%"
+- extendedWaitUntil:
+    notVisible:
+      id: "to-share"
+    timeout: 10000
+- assertVisible: "Last backup: Never"
+- tapOn:
+    id: "nav-back"
+- extendedWaitUntil:
+    visible:
+      id: "row-backup"
+    timeout: 10000

@@ -1,0 +1,28 @@
+#!/bin/bash
+# Put first in PATH for maestro only (qa/run-lane.sh run_flow). `xcrun simctl openurl` sometimes hangs and ends with
+# "Operation timed out" (NSPOSIX 60) although the app opened the link (A003 runs 48483348508, 48515280981: three lanes
+# each lost a flow to it, and maestro's `retry` does not catch that exception). Here: each attempt capped at 40 s, up to 3
+# attempts; when every attempt timed out the call reports success (the flow's next step checks the screen), a real
+# error exit code is passed on. Everything else goes straight to the real xcrun. Calls are logged to $QA_SHIM_LOG.
+REAL="${QA_REAL_XCRUN:-/usr/bin/xcrun}"
+if [ "${1:-}" = simctl ] && [ "${2:-}" = openurl ]; then
+  LOG="${QA_SHIM_LOG:-/dev/null}"
+  code=0
+  for i in 1 2 3; do
+    "$REAL" "$@" &
+    pid=$!
+    ( sleep "${QA_SHIM_CAP:-40}"; kill -TERM "$pid" 2>/dev/null ) &
+    killer=$!
+    wait "$pid"; code=$?
+    kill "$killer" 2>/dev/null
+    echo "$(date +%T) openurl ${*:4} try $i exit $code" >> "$LOG"
+    [ "$code" -eq 0 ] && exit 0
+    sleep 3
+  done
+  echo "openurl: still failing after 3 tries (exit $code)" >> "$LOG"
+  # Only a hang (killed after the cap) counts as done: the flow checks the screen. exit 60 (timed out) too; another error code is passed on.
+  [ "$code" -ne 143 ] && [ "$code" -ne 60 ] && exit "$code"
+  echo "openurl: still hanging after 3 tries — reported as done (exit $code)" >&2
+  exit 0
+fi
+exec "$REAL" "$@"

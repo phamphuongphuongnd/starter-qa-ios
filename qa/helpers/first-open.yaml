@@ -1,0 +1,19 @@
+appId: com.mandaglobalvn.starter
+name: first-open
+---
+# A fresh install: the first-open screen (testID onboarding), "Get started", Home with its tab selected.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "get-started"
+    timeout: 60000
+- tapOn:
+    id: "get-started"
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 30000
+- assertVisible:
+    id: "tab-index"
+    selected: true

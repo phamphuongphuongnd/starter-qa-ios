@@ -1,0 +1,25 @@
+appId: com.mandaglobalvn.starter
+name: add-note
+---
+# env TITLE. From Home: "New note" → title → Save → back on Home with the note.
+- tapOn:
+    id: "new-note"
+- extendedWaitUntil:
+    visible:
+      id: "field-title"
+    timeout: 15000
+- tapOn:
+    id: "field-title"
+- inputText: ${TITLE}
+- scrollUntilVisible:
+    element:
+      id: "save"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "save"
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 15000
+- assertVisible: ".*${TITLE}.*"

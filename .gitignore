@@ -1,0 +1,52 @@
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# generated native folders
+/android
+/ios
+.kotlin/
+
+# local Expo modules build output
+modules/*/android/build/
+
+# Metro
+.metro-health-check*
+.metro-cache/
+
+# debug
+npm-debug.*
+
+# secrets / signing (never commit)
+.env
+.env*
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+
+# typescript
+*.tsbuildinfo
+
+# misc
+*.orig.*
+.DS_Store
+Thumbs.db
+
+# qa/perf: large-dataset backup (made by a throwaway test, never committed)
+qa/perf/*.chibibackup
+
+# qa/perf-data: generated large data set, photos, recordings (never committed)
+qa/perf-data/
+
+# QA builds and device output (large)
+*.apk
+qa/android/apk/

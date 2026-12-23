@@ -1,0 +1,2 @@
+# patch-package diffs must keep LF: node_modules sources are LF (Windows checkouts use autocrlf).
+*.patch text eol=lf

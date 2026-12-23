@@ -1,0 +1,19 @@
+// Gradle init script used by scripts/build-aab.ps1: signs the release bundle with the upload key.
+// The keystore path, alias and passwords come from environment variables the build script sets for its own
+// process only; nothing secret is stored in this file or in the repo. Without STARTER_KEYSTORE it does nothing.
+allprojects { p ->
+  p.afterEvaluate {
+    if (!p.plugins.hasPlugin('com.android.application')) return
+    def ks = System.getenv('STARTER_KEYSTORE')
+    if (!ks) return
+    p.android.signingConfigs {
+      upload {
+        storeFile p.file(ks)
+        storePassword System.getenv('STARTER_STORE_PASS')
+        keyAlias System.getenv('STARTER_KEY_ALIAS')
+        keyPassword System.getenv('STARTER_KEY_PASS')
+      }
+    }
+    p.android.buildTypes.release.signingConfig = p.android.signingConfigs.upload
+  }
+}

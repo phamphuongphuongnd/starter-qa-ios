@@ -1,0 +1,427 @@
+/**
+ * New / edit note (STARTER demo; the form pattern every app copies — pattern-registry "Form có ô bắt buộc"): real services
+ * on an in-memory database, fake files, the system photo picker faked.
+ */
+/* eslint-disable @typescript-eslint/no-require-imports */
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => require('../../settings/testing/mocks').windowDimensions());
+jest.mock('expo-router', () => require('../../settings/testing/mocks').expoRouter());
+jest.mock('react-native-safe-area-context', () => require('../../settings/testing/mocks').safeArea());
+jest.mock('react-native-screens', () => require('../../settings/testing/mocks').screens());
+jest.mock('react-native-gesture-handler', () => require('../../settings/testing/mocks').gestures());
+jest.mock('expo-sqlite', () => require('../../settings/testing/mocks').expoSqlite());
+jest.mock('@/db/client', () => require('../../settings/testing/mocks').dbClient());
+jest.mock('@/db/services/native/expoFiles', () => require('../../settings/testing/mocks').expoFiles());
+jest.mock('expo-crypto', () => require('../../settings/testing/mocks').crypto());
+jest.mock('expo-localization', () => require('../../settings/testing/mocks').localization());
+jest.mock('expo-image', () => require('../../settings/testing/mocks').expoImage());
+const mockBuzz = jest.fn(async () => {});
+jest.mock('expo-haptics', () => ({ ...require('../../settings/testing/mocks').haptics(), notificationAsync: (...a: unknown[]) => mockBuzz(...(a as [])) }));
+/** The system photo picker: a uri, cancelled (null) or failing (an Error). */
+const mockPicker = { answer: null as string | null | Error, opened: 0 };
+jest.mock('expo-image-picker', () => ({
+  launchImageLibraryAsync: async () => {
+    mockPicker.opened++;
+    const a = mockPicker.answer;
+    if (a instanceof Error) throw a;
+    return a ? { canceled: false, assets: [{ uri: a, width: 1200, height: 900 }] } : { canceled: true, assets: null };
+  },
+}));
+/** The services, real, with a switch to make them fail or answer with the service's own field errors. */
+const mockService = { failDelete: false, refuse: null as null | { field: string; code: string }[], saves: 0 };
+jest.mock('@/db/services/notes', () => {
+  const real = jest.requireActual<typeof import('@/db/services/notes')>('@/db/services/notes');
+  return {
+    ...real,
+    saveNote: (...a: Parameters<typeof real.saveNote>) => {
+      mockService.saves++;
+      if (mockService.refuse) return Promise.resolve({ ok: false, errors: mockService.refuse });
+      return real.saveNote(...a);
+    },
+    deleteNote: (...a: Parameters<typeof real.deleteNote>) => {
+      if (mockService.failDelete) throw new Error('disk');
+      return real.deleteNote(...a);
+    },
+  };
+});
+
+/* eslint-disable import/first -- after the mocks */
+import { AccessibilityInfo } from 'react-native';
+
+import { appDeps } from '@/db/app';
+import { getNote, insertNote, listNotes } from '@/db/repos/notes';
+import { updateSettings } from '@/db/repos/settings';
+import type { FakeFiles } from '@/db/services/testing/fakes';
+import { addDays, localDate } from '@/domain/dates';
+
+import { allByLabel, allById, byId, byLabel, doubleTap, flat, render, settle, silentButtons, tap, texts, type as typeInto, unmount, written } from '../../settings/testing/harness';
+import { nav } from '../../settings/testing/mocks';
+import { NoteEditScreen } from '../NoteEditScreen';
+/* eslint-enable import/first */
+
+type Container = Parameters<typeof texts>[0];
+/** Light / dark × 320 / 411 / 1024 dp × text 1.0 / 1.3 / 2.0. */
+const LOOKS_ALL = (['light', 'dark'] as const).flatMap((scheme) => [320, 411, 1024].flatMap((width) => [1, 1.3, 2].map((fontScale) => ({ scheme, width, fontScale }))));
+/** Texts that are an i18n key, not words. */
+const rawKeys = (c: Container) => texts(c).filter((s) => /\b(notes|common|settings):[\w.]+/.test(s) || /^[a-z]\w*(\.\w+)+$/.test(s));
+/** Pressables with their own minimum under 48 dp (hitSlop does not count for TalkBack). */
+const smallTargets = (c: Container) =>
+  c
+    .queryAll((n) => typeof n.type === 'string' && typeof n.props.onClick === 'function' && n.props.accessible !== false && n.type !== 'TextInput')
+    .filter((n) => {
+      const st = flat(n.props.style);
+      const h = Math.max(Number(st.minHeight) || 0, Number(st.height) || 0);
+      return h > 0 && h < 48;
+    })
+    .map((n) => n.props.accessibilityLabel);
+
+const files = appDeps.files as FakeFiles;
+const today = () => localDate(new Date());
+/** Which field the last focus() went to (the TextInput mock shares one jest.fn; `this` is the input). */
+const focusMock = jest.requireActual<{ default: { focus: jest.Mock } }>('@react-native/jest-preset/jest/MockNativeMethods').default.focus;
+const lastFocused = () => (focusMock.mock.contexts.at(-1) as { props?: { testID?: string } } | undefined)?.props?.testID;
+const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+const pictures = (c: Container) => c.queryAll((n) => n.type === 'ExpoImage').map((n) => (n.props.source as { uri: string }).uri);
+const saveButton = (c: Container) => byLabel(c, 'Save');
+
+const addNote = (n: Partial<{ title: string; body: string; amountCents: number | null; date: string; photoPath: string | null }> = {}) => {
+  const at = '2026-12-14T09:00:00.000Z';
+  const photoPath = n.photoPath === undefined ? null : n.photoPath;
+  if (photoPath) {
+    files.files.set(photoPath, new Uint8Array([1]));
+    files.files.set(photoPath.replace(/\.[a-z]+$/, '.thumb.jpg'), new Uint8Array([2]));
+  }
+  return insertNote(appDeps.db, { title: 'Lunch', body: 'With Mai', amountCents: 1250, date: '2026-12-14', createdAt: at, updatedAt: at, ...n, photoPath });
+};
+
+async function fill(c: Container, v: Partial<Record<'title' | 'amount' | 'date' | 'body', string>>) {
+  for (const [k, text] of Object.entries(v)) await typeInto(byId(c, `field-${k}`), text);
+}
+/** Save, then let the save (file copies with their small delay) finish. */
+async function save(c: Container) {
+  await tap(byId(c, 'save'));
+  await settle(30);
+}
+
+beforeEach(() => {
+  const { deleteAllRows } = require('@/db/repos/data') as typeof import('@/db/repos/data');
+  deleteAllRows(appDeps.db);
+  updateSettings(appDeps.db, { onboarded: true });
+  files.files.clear();
+  files.outside.clear();
+  files.failImports = 0;
+  nav.reset();
+  Object.assign(mockPicker, { answer: null, opened: 0 });
+  Object.assign(mockService, { failDelete: false, refuse: null, saves: 0 });
+  mockBuzz.mockClear();
+  announce.mockClear();
+  focusMock.mockClear();
+});
+afterEach(unmount);
+
+describe('new note — required fields (Save is never disabled)', () => {
+  it('empty Save: the error floats under Title, Title gets the focus, the phone buzzes and reads it; nothing is written', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    expect(nav.options.title).toBe('New note');
+    expect(saveButton(c).props.accessibilityState.disabled).toBe(false);
+    expect(texts(c)).not.toContain('Enter a title');
+    await save(c);
+    expect(texts(c)).toContain('Enter a title');
+    expect(lastFocused()).toBe('field-title');
+    expect(mockBuzz).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('Enter a title');
+    expect(saveButton(c).props.accessibilityState.disabled).toBe(false);
+    expect(listNotes(appDeps.db)).toEqual([]);
+    expect(nav.back).not.toHaveBeenCalled();
+  });
+
+  it('typing in a field with an error clears that error only', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    await fill(c, { amount: '.', date: '2026-02-30' });
+    await save(c);
+    expect(texts(c)).toEqual(expect.arrayContaining(['Enter a title', 'Enter an amount like 12.50', 'Enter a date like 2026-12-21']));
+    await fill(c, { title: 'L' });
+    expect(texts(c)).not.toContain('Enter a title');
+    expect(texts(c)).toEqual(expect.arrayContaining(['Enter an amount like 12.50', 'Enter a date like 2026-12-21']));
+  });
+
+  it('several errors: every one under its field; the focus goes to the first in form order', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    await fill(c, { title: 'Ok', amount: '100000000', date: 'tomorrow' });
+    await save(c);
+    expect(texts(c)).toEqual(expect.arrayContaining(['That amount is too large', 'Enter a date like 2026-12-21']));
+    expect(lastFocused()).toBe('field-amount');
+    expect(announce).toHaveBeenLastCalledWith('That amount is too large');
+  });
+
+  it('the amount field keeps only what a price can be (letters, "$", commas and a third decimal dropped)', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    await fill(c, { amount: '$1,650.509' });
+    expect(byId(c, 'field-amount').props.value).toBe('1650.50');
+    await fill(c, { amount: 'abc' });
+    expect(byId(c, 'field-amount').props.value).toBe('');
+  });
+
+  it('a date after today is refused; today is fine', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    expect(byId(c, 'field-date').props.value).toBe(today());
+    await fill(c, { title: 'Ahead', date: addDays(today(), 1) });
+    await save(c);
+    expect(texts(c)).toContain("The date can't be after today");
+    expect(lastFocused()).toBe('field-date');
+    await fill(c, { date: today() });
+    await save(c);
+    expect(listNotes(appDeps.db).map((n) => n.date)).toEqual([today()]);
+  });
+
+  it('too long: the counter shows from near the limit and turns red past it; 81 / 2001 characters are refused', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    await fill(c, { title: 'x'.repeat(69) });
+    expect(texts(c).some((s) => s.endsWith('/ 100'))).toBe(false);
+    await fill(c, { title: 'x'.repeat(81), body: 'y'.repeat(2001) });
+    expect(texts(c)).toEqual(expect.arrayContaining(['81 / 100', '2001 / 2200']));
+    expect(allByLabel(c, '81 of 100 characters')).toHaveLength(1);
+    await save(c);
+    expect(texts(c).filter((s) => s === 'Use 80 characters or fewer')).toHaveLength(0);
+    expect(texts(c)).toEqual(expect.arrayContaining(['Use 80 characters or fewer', 'Use 2000 characters or fewer']));
+    expect(lastFocused()).toBe('field-title');
+    await fill(c, { title: 'x'.repeat(80), body: 'y'.repeat(2000) });
+    await save(c);
+    expect(listNotes(appDeps.db)).toHaveLength(1);
+  });
+
+  it("the service's own refusal (clock moved since the screen opened) shows under its field too", async () => {
+    mockService.refuse = [{ field: 'date', code: 'future' }];
+    const c = await render(<NoteEditScreen id={null} />);
+    await fill(c, { title: 'Late' });
+    await save(c);
+    expect(texts(c)).toContain("The date can't be after today");
+    expect(saveButton(c).props.accessibilityState.disabled).toBe(false);
+    expect(nav.back).not.toHaveBeenCalled();
+  });
+});
+
+describe('new note — saving', () => {
+  it('stores the trimmed values and the amount in cents, then goes back', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    await fill(c, { title: '  Lunch  ', amount: '12.5', body: '  with Mai \n' });
+    await save(c);
+    const [n] = listNotes(appDeps.db);
+    expect(n).toMatchObject({ title: 'Lunch', body: 'with Mai', amountCents: 1250, date: today(), photoPath: null });
+    expect(nav.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('Save pressed twice quickly makes one note', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    await fill(c, { title: 'Once' });
+    await doubleTap(byId(c, 'save'));
+    await settle(30);
+    expect(listNotes(appDeps.db)).toHaveLength(1);
+  });
+
+  it('a failing save says so, keeps the form and the picked photo; Save again works (A003 B-08)', async () => {
+    mockPicker.answer = files.temp('pick-1.jpg');
+    const c = await render(<NoteEditScreen id={null} />);
+    await fill(c, { title: 'With photo' });
+    await tap(byId(c, 'pick-photo'));
+    files.failImports = 1;
+    await save(c);
+    expect(texts(c)).toContain("Couldn't save the note. Try again.");
+    expect(listNotes(appDeps.db)).toEqual([]);
+    expect(byId(c, 'field-title').props.value).toBe('With photo');
+    expect(saveButton(c).props.accessibilityState.disabled).toBe(false);
+    await save(c);
+    const [n] = listNotes(appDeps.db);
+    expect(n!.photoPath).toMatch(/^photos\//);
+    expect(files.files.has(n!.photoPath!)).toBe(true);
+  });
+});
+
+describe('photo', () => {
+  it('add: the system picker (no permission asked), the picture shows; Save copies it in with a thumbnail and drops the picked file', async () => {
+    const picked = files.temp('pick-2.jpg');
+    mockPicker.answer = picked;
+    const c = await render(<NoteEditScreen id={null} />);
+    expect(allById(c, 'remove-photo')).toHaveLength(0);
+    expect(byId(c, 'pick-photo').props.accessibilityLabel).toBe('Add photo');
+    await tap(byId(c, 'pick-photo'));
+    expect(mockPicker.opened).toBe(1);
+    expect(pictures(c)).toEqual([picked]);
+    expect(byId(c, 'pick-photo').props.accessibilityLabel).toBe('Change photo');
+    await fill(c, { title: 'Pic' });
+    await save(c);
+    const [n] = listNotes(appDeps.db);
+    expect(files.files.has(n!.photoPath!)).toBe(true);
+    expect(files.files.has(n!.photoPath!.replace(/\.[a-z]+$/, '.thumb.jpg'))).toBe(true);
+    expect(files.outside.has(picked)).toBe(false);
+  });
+
+  it('cancelled or failing picker: nothing changes, no crash', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    await tap(byId(c, 'pick-photo'));
+    mockPicker.answer = new Error('picker gone');
+    await tap(byId(c, 'pick-photo'));
+    expect(mockPicker.opened).toBe(2);
+    expect(pictures(c)).toEqual([]);
+    expect(byId(c, 'pick-photo').props.accessibilityLabel).toBe('Add photo');
+  });
+
+  it('a picked photo can be removed again before saving', async () => {
+    mockPicker.answer = files.temp('pick-3.jpg');
+    const c = await render(<NoteEditScreen id={null} />);
+    await tap(byId(c, 'pick-photo'));
+    await tap(byId(c, 'remove-photo'));
+    expect(pictures(c)).toEqual([]);
+    await fill(c, { title: 'No pic' });
+    await save(c);
+    expect(listNotes(appDeps.db)[0]!.photoPath).toBeNull();
+  });
+});
+
+describe('edit a note', () => {
+  it('opens filled in; a change is saved to the same note', async () => {
+    const id = addNote({ title: 'Lunch', amountCents: 1250, date: '2026-12-14', body: 'With Mai' });
+    const c = await render(<NoteEditScreen id={id} />);
+    expect(nav.options.title).toBe('Edit note');
+    expect(['title', 'amount', 'date', 'body'].map((f) => byId(c, `field-${f}`).props.value)).toEqual(['Lunch', '12.50', '2026-12-14', 'With Mai']);
+    await fill(c, { title: 'Dinner', amount: '' });
+    await save(c);
+    expect(listNotes(appDeps.db)).toHaveLength(1);
+    expect(getNote(appDeps.db, id)).toMatchObject({ title: 'Dinner', amountCents: null });
+  });
+
+  it('shows the stored photo; replacing it removes the old photo and thumbnail', async () => {
+    const id = addNote({ photoPath: 'photos/n-old.jpg' });
+    mockPicker.answer = files.temp('pick-4.jpg');
+    const c = await render(<NoteEditScreen id={id} />);
+    expect(pictures(c)).toEqual([files.uri('photos/n-old.jpg')]);
+    await tap(byId(c, 'pick-photo'));
+    await save(c);
+    const n = getNote(appDeps.db, id)!;
+    expect(n.photoPath).not.toBe('photos/n-old.jpg');
+    expect(files.files.has(n.photoPath!)).toBe(true);
+    expect(files.files.has('photos/n-old.jpg')).toBe(false);
+    expect(files.files.has('photos/n-old.thumb.jpg')).toBe(false);
+  });
+
+  it('Remove photo: the row has none and its files go', async () => {
+    const id = addNote({ photoPath: 'photos/n-rm.jpg' });
+    const c = await render(<NoteEditScreen id={id} />);
+    await tap(byId(c, 'remove-photo'));
+    expect(pictures(c)).toEqual([]);
+    await save(c);
+    expect(getNote(appDeps.db, id)!.photoPath).toBeNull();
+    expect([...files.files.keys()]).toEqual([]);
+  });
+
+  it('a stored day that became "tomorrow" (clock set back) can be kept', async () => {
+    const tomorrow = addDays(today(), 1);
+    const id = addNote({ date: tomorrow });
+    const c = await render(<NoteEditScreen id={id} />);
+    await fill(c, { title: 'Kept' });
+    await save(c);
+    expect(getNote(appDeps.db, id)).toMatchObject({ title: 'Kept', date: tomorrow });
+  });
+
+  it('an id that is not there (deleted meanwhile, an old link): a usable form, not a blank page', async () => {
+    const c = await render(<NoteEditScreen id={999} />);
+    expect(byId(c, 'field-title').props.value).toBe('');
+    expect(texts(c)).toEqual(expect.arrayContaining(['Title', 'Save']));
+    // Delete of nothing: closes, changes nothing.
+    await tap(byId(c, 'delete'));
+    await tap(byLabel(c, 'Delete'));
+    expect(listNotes(appDeps.db)).toEqual([]);
+  });
+});
+
+describe('leaving with changes', () => {
+  it('no change: Back leaves at once', async () => {
+    const c = await render(<NoteEditScreen id={addNote()} />);
+    nav.leave();
+    await settle();
+    expect(nav.left).toBe(1);
+    expect(texts(c)).not.toContain('Discard changes?');
+  });
+
+  it('a change (text or photo): Back asks; Keep editing stays with the text; Discard leaves', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    await fill(c, { title: 'Draft' });
+    nav.leave();
+    await settle();
+    expect(texts(c)).toContain('Discard changes?');
+    expect(nav.left).toBe(0);
+    await tap(byLabel(c, 'Keep editing'));
+    expect(texts(c)).not.toContain('Discard changes?');
+    expect(byId(c, 'field-title').props.value).toBe('Draft');
+    nav.leave();
+    await settle();
+    await tap(byLabel(c, 'Discard'));
+    expect(nav.left).toBe(1);
+  });
+
+  it('a photo alone counts as a change', async () => {
+    mockPicker.answer = files.temp('pick-5.jpg');
+    const c = await render(<NoteEditScreen id={addNote()} />);
+    await tap(byId(c, 'pick-photo'));
+    nav.leave();
+    await settle();
+    expect(texts(c)).toContain('Discard changes?');
+  });
+
+  it('after Save the way back is not asked about', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    await fill(c, { title: 'Saved' });
+    await save(c);
+    expect(nav.blocked).toBe(false);
+  });
+});
+
+describe('delete', () => {
+  it('asks first; Cancel keeps it; Delete removes the row and its photo, then goes back', async () => {
+    const id = addNote({ photoPath: 'photos/n-del.jpg' });
+    const c = await render(<NoteEditScreen id={id} />);
+    await tap(byId(c, 'delete'));
+    expect(texts(c)).toEqual(expect.arrayContaining(['Delete this note?', "The note and its photo will be deleted. This can't be undone."]));
+    await tap(byLabel(c, 'Cancel'));
+    expect(texts(c)).not.toContain('Delete this note?');
+    expect(getNote(appDeps.db, id)).not.toBeNull();
+    await tap(byId(c, 'delete'));
+    await tap(byLabel(c, 'Delete'));
+    expect(getNote(appDeps.db, id)).toBeNull();
+    expect([...files.files.keys()]).toEqual([]);
+    expect(nav.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('a new note has no Delete', async () => {
+    const c = await render(<NoteEditScreen id={null} />);
+    expect(allById(c, 'delete')).toHaveLength(0);
+  });
+
+  it('a failing delete says so and stays', async () => {
+    const id = addNote();
+    mockService.failDelete = true;
+    const c = await render(<NoteEditScreen id={id} />);
+    await tap(byId(c, 'delete'));
+    await tap(byLabel(c, 'Delete'));
+    expect(texts(c)).toContain("Couldn't delete the note. Try again.");
+    expect(nav.back).not.toHaveBeenCalled();
+    expect(saveButton(c).props.accessibilityState.disabled).toBe(false);
+  });
+});
+
+describe('looks', () => {
+  it.each(LOOKS_ALL)('$scheme $width dp × $fontScale: new + edit with photo and errors render, buttons named, no raw keys, targets ≥ 48 dp', async (look) => {
+    let c = await render(<NoteEditScreen id={null} />, look);
+    await save(c); // with the errors showing
+    expect(texts(c)).toContain('Enter a title');
+    expect(silentButtons(c)).toHaveLength(0);
+    expect(rawKeys(c)).toEqual([]);
+    expect(smallTargets(c)).toEqual([]);
+    c = await render(<NoteEditScreen id={addNote({ photoPath: 'photos/n-look.jpg' })} />, look);
+    expect(pictures(c)).toHaveLength(1);
+    expect(silentButtons(c)).toHaveLength(0);
+    expect(allByLabel(c, /undefined|^\w+:\w/)).toHaveLength(0);
+    expect(rawKeys(c)).toEqual([]);
+    expect(smallTargets(c)).toEqual([]);
+    await written();
+  });
+});

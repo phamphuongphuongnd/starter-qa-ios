@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.mandaglobalvn.starter'
+version = '0.1.0'
+
+android {
+  namespace "com.mandaglobalvn.starter.crypto"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}

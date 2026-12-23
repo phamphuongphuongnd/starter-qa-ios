@@ -1,0 +1,95 @@
+{
+  "appName": "Starter",
+  "tabs": {
+    "home": "Home",
+    "settings": "Settings"
+  },
+  "actions": {
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "delete": "Delete",
+    "done": "Done",
+    "ok": "OK",
+    "save": "Save",
+    "share": "Share",
+    "tryAgain": "Try again",
+    "openSettings": "Open settings"
+  },
+  "field": {
+    "clear": "Clear",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "count": "{{count}} / {{max}}",
+    "countA11y": "{{count}} of {{max}} characters"
+  },
+  "unit": {
+    "both": "{{us}} ({{metric}})",
+    "shown": {
+      "in": "{{value}} in",
+      "cm": "{{value}} cm",
+      "mm": "{{value}} mm",
+      "range": "{{a}}–{{b}}",
+      "size": "{{a}} × {{b}}"
+    },
+    "spoken": {
+      "inch": "{{value}} inch",
+      "inches": "{{value}} inches",
+      "cm": "{{value}} centimeters",
+      "mm": "{{value}} millimeters",
+      "range": "{{a}} to {{b}}",
+      "size": "{{a}} by {{b}}"
+    }
+  },
+  "date": {
+    "day": "{{month}} {{day}}, {{year}}",
+    "month": "{{month}} {{year}}",
+    "short": {
+      "jan": "Jan",
+      "feb": "Feb",
+      "mar": "Mar",
+      "apr": "Apr",
+      "may": "May",
+      "jun": "Jun",
+      "jul": "Jul",
+      "aug": "Aug",
+      "sep": "Sep",
+      "oct": "Oct",
+      "nov": "Nov",
+      "dec": "Dec"
+    },
+    "long": {
+      "jan": "January",
+      "feb": "February",
+      "mar": "March",
+      "apr": "April",
+      "may": "May",
+      "jun": "June",
+      "jul": "July",
+      "aug": "August",
+      "sep": "September",
+      "oct": "October",
+      "nov": "November",
+      "dec": "December"
+    }
+  },
+  "discard": {
+    "title": "Discard changes?",
+    "keep": "Keep editing",
+    "confirm": "Discard"
+  },
+  "crash": {
+    "title": "Something went wrong",
+    "body": "Your data is safe. Reload to keep going.",
+    "reload": "Reload"
+  },
+  "dbError": {
+    "title": "Starter couldn't open its data",
+    "body": "Close the app and open it again. If this keeps happening, free up some space on your phone.",
+    "retry": "Try again"
+  },
+  "toggle": {
+    "on": "On",
+    "off": "Off"
+  }
+}

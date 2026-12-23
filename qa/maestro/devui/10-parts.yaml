@@ -1,0 +1,134 @@
+appId: com.mandaglobalvn.starter
+name: devui-10-parts
+---
+# The UI kit page of a QA build (EXPO_PUBLIC_DEV_BENCH=1), every part in light and dark: starter://dev/ui?part=…&theme=…
+# Two screenshots per page (top + scrolled once). The first chip shows the page's theme.
+- runFlow: ../../helpers/open-app.yaml
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=controls&theme=light"
+      SEE_TEXT: "light"
+- takeScreenshot: devui-controls-light-1
+- scroll
+- takeScreenshot: devui-controls-light-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=controls&theme=dark"
+      SEE_TEXT: "dark"
+- takeScreenshot: devui-controls-dark-1
+- scroll
+- takeScreenshot: devui-controls-dark-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=fields&theme=light"
+      SEE_TEXT: "light"
+- takeScreenshot: devui-fields-light-1
+- scroll
+- takeScreenshot: devui-fields-light-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=fields&theme=dark"
+      SEE_TEXT: "dark"
+- takeScreenshot: devui-fields-dark-1
+- scroll
+- takeScreenshot: devui-fields-dark-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=cards&theme=light"
+      SEE_TEXT: "light"
+- takeScreenshot: devui-cards-light-1
+- scroll
+- takeScreenshot: devui-cards-light-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=cards&theme=dark"
+      SEE_TEXT: "dark"
+- takeScreenshot: devui-cards-dark-1
+- scroll
+- takeScreenshot: devui-cards-dark-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=lists&theme=light"
+      SEE_TEXT: "light"
+- takeScreenshot: devui-lists-light-1
+- scroll
+- takeScreenshot: devui-lists-light-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=lists&theme=dark"
+      SEE_TEXT: "dark"
+- takeScreenshot: devui-lists-dark-1
+- scroll
+- takeScreenshot: devui-lists-dark-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=feedback&theme=light"
+      SEE_TEXT: "light"
+- takeScreenshot: devui-feedback-light-1
+- scroll
+- takeScreenshot: devui-feedback-light-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=feedback&theme=dark"
+      SEE_TEXT: "dark"
+- takeScreenshot: devui-feedback-dark-1
+- scroll
+- takeScreenshot: devui-feedback-dark-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=overlays&theme=light"
+      SEE_TEXT: "light"
+- takeScreenshot: devui-overlays-light-1
+- scroll
+- takeScreenshot: devui-overlays-light-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=overlays&theme=dark"
+      SEE_TEXT: "dark"
+- takeScreenshot: devui-overlays-dark-1
+- scroll
+- takeScreenshot: devui-overlays-dark-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=type&theme=light"
+      SEE_TEXT: "light"
+- takeScreenshot: devui-type-light-1
+- scroll
+- takeScreenshot: devui-type-light-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=type&theme=dark"
+      SEE_TEXT: "dark"
+- takeScreenshot: devui-type-dark-1
+- scroll
+- takeScreenshot: devui-type-dark-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=icons&theme=light"
+      SEE_TEXT: "light"
+- takeScreenshot: devui-icons-light-1
+- scroll
+- takeScreenshot: devui-icons-light-2
+- runFlow:
+    file: ../../helpers/open-link-text.yaml
+    env:
+      LINK: "starter://dev/ui?part=icons&theme=dark"
+      SEE_TEXT: "dark"
+- takeScreenshot: devui-icons-dark-1
+- scroll
+- takeScreenshot: devui-icons-dark-2

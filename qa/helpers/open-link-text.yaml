@@ -1,0 +1,14 @@
+appId: com.mandaglobalvn.starter
+name: open-link-text
+---
+# env LINK, SEE_TEXT. open-link.yaml for a screen without a testID at its top.
+- openLink: ${LINK}
+- repeat:
+    times: 12
+    while:
+      notVisible: ${SEE_TEXT}
+    commands:
+      - tapOn:
+          text: "Open"
+          optional: true
+- assertVisible: ${SEE_TEXT}

@@ -1,0 +1,52 @@
+appId: com.mandaglobalvn.starter
+name: core-30-backup-share
+---
+# A real backup WITH a password (native PBKDF2 + AES-GCM) through the iOS share sheet → "Save to Files" → Save; the app then asks "Did you save the backup?" and
+# "Yes" sets "Last backup" to today. Soft (*.soft.yaml): the simulator's share sheet / Files UI differ between iOS
+# versions — a failure is a ⚠ warning in summary.txt with the screen kept (FAIL-*), not a red lane.
+- runFlow: ../../helpers/open-app.yaml
+- tapOn:
+    id: "tab-settings"
+- extendedWaitUntil:
+    visible:
+      id: "row-backup"
+    timeout: 15000
+- tapOn:
+    id: "row-backup"
+- extendedWaitUntil:
+    visible:
+      id: "back-up-now"
+    timeout: 15000
+- tapOn:
+    id: "backup-password"
+- inputText: "pass1234"
+- scrollUntilVisible:
+    element:
+      id: "back-up-now"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "back-up-now"
+- extendedWaitUntil:
+    visible:
+      id: "to-share"
+    timeout: 15000
+- tapOn:
+    id: "to-share"
+- extendedWaitUntil:
+    visible: "Save to Files"
+    timeout: 60000
+- takeScreenshot: 30-share-sheet
+- tapOn: "Save to Files"
+- extendedWaitUntil:
+    visible: "Save"
+    timeout: 30000
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Did you save the backup?"
+    timeout: 60000
+- tapOn: "Yes, it's saved"
+- extendedWaitUntil:
+    notVisible: "Last backup: Never"
+    timeout: 15000
+- takeScreenshot: 30-backup-saved

@@ -1,0 +1,20 @@
+appId: com.mandaglobalvn.starter
+name: open-app
+---
+# The app with the data it has (no clearState). The first-open screen is passed when it shows.
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "get-started|tab-index"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: "get-started"
+    commands:
+      - tapOn:
+          id: "get-started"
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 30000

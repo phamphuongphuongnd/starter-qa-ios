@@ -1,0 +1,43 @@
+appId: com.mandaglobalvn.starter
+name: ipad-30-share
+---
+# ST-43: on iPad the share sheet is a popover that must be anchored (an unanchored one aborts the app — A003 iOS QA B3,
+# src/backup/shareFile.ts). The popover itself is not in Maestro's tree on iPad: the check is that the app is still there
+# after it opened and was dismissed (run-lane.sh fails the lane on any crash report).
+- runFlow: ../../helpers/open-app.yaml
+- tapOn:
+    id: "tab-settings"
+- extendedWaitUntil:
+    visible:
+      id: "row-backup"
+    timeout: 15000
+- tapOn:
+    id: "row-backup"
+- extendedWaitUntil:
+    visible:
+      id: "back-up-now"
+    timeout: 15000
+- tapOn:
+    id: "back-up-now"
+- extendedWaitUntil:
+    visible:
+      id: "to-share"
+    timeout: 15000
+- tapOn:
+    id: "to-share"
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: ipad-30-share-popover
+# Dismiss the popover (tap far from it), then the "Did you save…?" question may come: answer No.
+- tapOn:
+    point: "5%,50%"
+- runFlow:
+    when:
+      visible: "Did you save the backup?"
+    commands:
+      - tapOn: "No"
+- extendedWaitUntil:
+    visible:
+      id: "back-up-now"
+    timeout: 30000
+- takeScreenshot: ipad-30-after-share
