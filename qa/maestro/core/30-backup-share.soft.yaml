@@ -19,6 +19,10 @@ name: core-30-backup-share
     timeout: 15000
 - tapOn:
     id: "backup-password"
+# iOS keyboard tip of a fresh simulator ("Speed up your typing by sliding…"): close it when it shows.
+- tapOn:
+    text: "Continue"
+    optional: true
 - inputText: "pass1234"
 - scrollUntilVisible:
     element:
@@ -38,10 +42,12 @@ name: core-30-backup-share
     timeout: 60000
 - takeScreenshot: 30-share-sheet
 - tapOn: "Save to Files"
-- extendedWaitUntil:
-    visible: "Save"
-    timeout: 30000
-- tapOn: "Save"
+# The Files sheet does not always open on the simulator (run 51248307173 went straight to the app's question).
+- runFlow:
+    when:
+      visible: "Save"
+    commands:
+      - tapOn: "Save"
 - extendedWaitUntil:
     visible: "Did you save the backup?"
     timeout: 60000

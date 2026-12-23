@@ -16,7 +16,8 @@ name: core-15-edit-delete
 - tapOn:
     id: "field-title"
 - eraseText: 40
-- inputText: "Rice and eggs"
+# one word: the simulator keyboard drops letters of a fast phrase after eraseText (run 51248307173: "Rice ggs")
+- inputText: "Groceries"
 - scrollUntilVisible:
     element:
       id: "save"
@@ -25,7 +26,7 @@ name: core-15-edit-delete
 - tapOn:
     id: "save"
 - extendedWaitUntil:
-    visible: ".*Rice and eggs.*"
+    visible: ".*Groceries.*"
     timeout: 15000
 - assertNotVisible: ".*Milk and bread.*"
 - takeScreenshot: 15-home-edited

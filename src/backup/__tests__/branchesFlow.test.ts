@@ -268,6 +268,47 @@ describe('actions weekly backup (A010)', () => {
     expect(p.tables).toEqual([['settings']]);
   });
 
+  it('B-07: runAutoIfDue at start-up and on return at the same time share ONE run (never two weekly backups)', async () => {
+    const p = phone();
+    const a = actionsFor(p);
+    await a.actions.turnOnWeekly(null);
+    p.deps.clock.set('2026-12-31T10:00:00');
+    p.tables.length = 0;
+    const first = a.actions.runAutoIfDue();
+    const second = a.actions.runAutoIfDue();
+    expect(second).toBe(first);
+    expect(await Promise.all([first, second])).toEqual(['done', 'done']);
+    expect(p.tables).toEqual([['settings']]);
+    expect(await a.actions.runAutoIfDue()).toBe('not_due'); // a later call is a new run
+  });
+
+  it('B-08: the run on the LOST folder (app back from the folder picker) ends after "Choose it again": the new folder gets its own run, the red line goes', async () => {
+    const p = phone();
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const good = fakePort();
+    const a = actionsFor(p, {
+      pickAutoFolder: async () => ({ uri: 'content://tree/new', label: 'New' }),
+      folder: (uri) =>
+        uri === 'content://tree/new'
+          ? good
+          : { list: async () => [], remove: async () => {}, write: async () => { await gate; throw new Error('folder gone'); } },
+    });
+    updateSettings(p.deps.db, { backupFolderUri: 'content://tree/lost' });
+    setDeviceValue(p.deps.db, DEVICE_KEYS.autoBackup, 'weekly');
+    setDeviceValue(p.deps.db, DEVICE_KEYS.autoBackupFailedAt, '2026-12-20T00:00:00.000Z');
+    const onLost = a.actions.runAutoIfDue(); // AppState → active on the way back from the picker
+    await Promise.resolve();
+    expect(await a.actions.chooseFolderAgain()).toBe(true);
+    const onNew = a.actions.runAutoIfDue(); // the screen, right after
+    expect(onNew).not.toBe(onLost);
+    release();
+    expect(await onLost).toBe('failed');
+    expect(await onNew).toBe('done');
+    expect(good.names).toHaveLength(1);
+    expect(a.actions.weeklyStatus().failedAt).toBeNull();
+  });
+
   it('turnOffWeekly forgets mode, key and failure', async () => {
     const p = phone();
     const a = actionsFor(p);

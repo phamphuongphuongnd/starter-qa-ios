@@ -82,7 +82,9 @@ export async function runAutoBackup(env: AutoEnv, opts: { force?: boolean } = {}
     }
     return 'done';
   } catch {
-    setDeviceValue(env.db, DEVICE_KEYS.autoBackupFailedAt, now.toISOString());
+    // Only for the folder still chosen: a run on the lost folder that ends after "Choose it again" must not mark the new
+    // folder as failing (STARTER B-08).
+    if (getSettings(env.db).backupFolderUri === s.backupFolderUri) setDeviceValue(env.db, DEVICE_KEYS.autoBackupFailedAt, now.toISOString());
     return 'failed';
   } finally {
     made?.discard();

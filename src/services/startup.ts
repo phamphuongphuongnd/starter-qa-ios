@@ -7,6 +7,7 @@ import { db } from '@/db';
 import { cleanUpOnStart } from '@/db/services/housekeeping';
 import { expoFileStore } from '@/db/services/native/expoFiles';
 import { registerBackupTask } from '@/backup/backgroundTask';
+import { backupActions } from '@/backup';
 import { dropLeftPicks } from '@/features/settings/cacheNative';
 import { perfMark } from '@/perf/marks';
 
@@ -25,7 +26,8 @@ const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 /**
  * After the first screen: the recovery once more (a no-op when already done), then copies cut off by a kill,
  * files no row points at, left copies of picked backups; then the weekly backup's task (it runs a due backup when the app
- * comes back too). Never throws.
+ * comes back too) and a due weekly backup NOW (STARTER B-07 = A008 B-76: offline the task never runs, and an app that is
+ * always cold-started never "comes back" — A010 startup.ts does the same). Never throws.
  */
 export async function runStartupHousekeeping(): Promise<void> {
   perfMark('housekeeping');
@@ -35,4 +37,5 @@ export async function runStartupHousekeeping(): Promise<void> {
   dropLeftPicks();
   await registerBackupTask();
   perfMark('housekept');
+  await backupActions.runAutoIfDue().catch(() => {});
 }

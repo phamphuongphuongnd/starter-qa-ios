@@ -15,6 +15,8 @@ jest.mock('expo-image', () => require('../../settings/testing/mocks').expoImage(
 jest.mock('@shopify/flash-list', () => require('../../settings/testing/mocks').flashList());
 
 /* eslint-disable import/first -- after the mocks */
+import { act } from 'react';
+
 import { appDeps } from '@/db/app';
 import { insertNote } from '@/db/repos/notes';
 import { updateSettings } from '@/db/repos/settings';
@@ -82,6 +84,36 @@ describe('Home — with notes', () => {
     expect(texts(c)).toEqual(expect.arrayContaining(['Dec 14, 2026 · $12.50', 'Dec 16, 2026', 'Dec 15, 2026 · $0.00', 'Dec 15, 2026 · $1,234,567.89']));
     // Only the note with a photo has a picture, from its thumbnail file.
     expect(pictures(c)).toEqual([appDeps.files.uri('photos/n-a.thumb.jpg')]);
+  });
+
+  it('B-10: one card (surface, rounded ends, hairlines between); the same 44 px box with or without a photo, so titles line up', async () => {
+    add({ title: 'Pic', date: '2026-12-14', photoPath: 'photos/n-a.jpg' });
+    add({ title: 'Plain', date: '2026-12-15' });
+    add({ title: 'Third', date: '2026-12-16' });
+    const c = await render(<HomeScreen />);
+    const [thumb] = c.queryAll((n) => typeof n.props.testID === 'string' && n.props.testID.startsWith('note-thumb-') && typeof n.type === 'string');
+    const icons = c.queryAll((n) => typeof n.props.testID === 'string' && n.props.testID.startsWith('note-icon-') && typeof n.type === 'string');
+    expect(icons).toHaveLength(2);
+    expect([flat(thumb!.props.style).width, flat(thumb!.props.style).height]).toEqual([44, 44]);
+    for (const i of icons) expect([flat(i.props.style).width, flat(i.props.style).height]).toEqual([44, 44]);
+    // The photo box must NOT centre its child: in a centred column the picture (flex: 1) gets no width (regression on
+    // the phone after the first B-10 fix: every thumbnail an empty box). Jest does no layout, so the style is checked.
+    expect(flat(thumb!.props.style).alignItems ?? 'stretch').toBe('stretch');
+    const cells = c.queryAll((n) => typeof n.type === 'string' && (flat(n.props.style) as { borderTopLeftRadius?: number }).borderTopLeftRadius !== undefined && (flat(n.props.style) as { backgroundColor?: string }).backgroundColor !== undefined);
+    const radii = cells.map((n) => {
+      const st = flat(n.props.style) as { borderTopLeftRadius: number; borderBottomLeftRadius: number };
+      return [st.borderTopLeftRadius > 0, st.borderBottomLeftRadius > 0];
+    });
+    expect(radii).toEqual([[true, false], [false, false], [false, true]]);
+  });
+
+  it('B-11: a thumbnail that cannot be read shows the note icon, not an empty box', async () => {
+    const id = add({ title: 'Lost', date: '2026-12-14', photoPath: 'photos/n-gone.jpg' });
+    const c = await render(<HomeScreen />);
+    const [img] = c.queryAll((n) => n.type === 'ExpoImage');
+    await act(async () => void img!.props.onError());
+    expect(pictures(c)).toEqual([]);
+    expect(allById(c, `note-icon-${id}`).length).toBeGreaterThan(0);
   });
 
   it('a tap opens that note; a second tap right after opens nothing more', async () => {

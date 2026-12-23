@@ -25,6 +25,8 @@ import type { FakeFiles } from '@/db/services/testing/fakes';
 import { AboutScreen } from '../AboutScreen';
 import { DeleteAllScreen } from '../DeleteAllScreen';
 import { SettingsScreen } from '../SettingsScreen';
+import { StyleSheet } from 'react-native';
+
 import { allByLabel, byId, doubleTap, LOOKS, render, settle, silentButtons, tap, tapLink, texts, type as typeInto, unmount, written } from '../testing/harness';
 import { nav } from '../testing/mocks';
 /* eslint-enable import/first */
@@ -107,6 +109,18 @@ describe('Delete all data', () => {
     await settle(80);
     expect(dumpAll(appDeps.db).notes).toHaveLength(1);
     expect(files.files.size).toBe(1);
+  });
+
+  it('B-12: before DELETE the button is a plain outline one at full strength (never a dimmed red one); with DELETE it turns red', async () => {
+    const c = await render(<DeleteAllScreen />);
+    const look = () => {
+      const frame = StyleSheet.flatten(byId(c, 'delete-everything').props.style) as { opacity?: number };
+      const fills = c.queryAll((n) => n.type === 'View' && typeof (StyleSheet.flatten(n.props.style) as { borderWidth?: number })?.borderWidth === 'number' && n.parent?.props.testID === 'delete-everything');
+      return { opacity: frame.opacity ?? 1, outline: fills.some((n) => (StyleSheet.flatten(n.props.style) as { borderWidth: number }).borderWidth > 0) };
+    };
+    expect(look()).toEqual({ opacity: 1, outline: true });
+    await typeInto(byId(c, 'delete-confirm'), 'DELETE');
+    expect(look()).toEqual({ opacity: 1, outline: false });
   });
 
   it('DELETE → every row, every file and the cached copies go, once; the app is back to its first open', async () => {

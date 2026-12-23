@@ -88,7 +88,8 @@ name: devui-10-parts
     file: ../../helpers/open-link-text.yaml
     env:
       LINK: "starter://dev/ui?part=overlays&theme=light"
-      SEE_TEXT: "light"
+      # the page's sample dialog cards are modal for VoiceOver: only they are in the tree, not the chips
+      SEE_TEXT: "Not enough storage to create the backup"
 - takeScreenshot: devui-overlays-light-1
 - scroll
 - takeScreenshot: devui-overlays-light-2
@@ -96,7 +97,8 @@ name: devui-10-parts
     file: ../../helpers/open-link-text.yaml
     env:
       LINK: "starter://dev/ui?part=overlays&theme=dark"
-      SEE_TEXT: "dark"
+      # the page's sample dialog cards are modal for VoiceOver: only they are in the tree, not the chips
+      SEE_TEXT: "Not enough storage to create the backup"
 - takeScreenshot: devui-overlays-dark-1
 - scroll
 - takeScreenshot: devui-overlays-dark-2

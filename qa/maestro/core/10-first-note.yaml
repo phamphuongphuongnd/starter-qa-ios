@@ -18,23 +18,31 @@ name: core-10-first-note
     element:
       id: "save"
     direction: DOWN
+    centerElement: true
 - tapOn:
     id: "save"
 - extendedWaitUntil:
     visible: "Enter a title"
     timeout: 10000
+# iOS keyboard tip of a fresh simulator ("Speed up your typing by sliding…"): close it when it shows.
+- tapOn:
+    text: "Continue"
+    optional: true
 - takeScreenshot: 10-title-required
 - tapOn:
     id: "field-title"
 - inputText: "Milk and bread"
+# centred: a Save left under the keyboard gets the tap on a key instead (run 51248307173: "Milk and breada")
 - scrollUntilVisible:
     element:
       id: "save"
     direction: DOWN
+    centerElement: true
 - tapOn:
     id: "save"
+# the row reads as one label: "Milk and bread, Dec 23, 2026"
 - extendedWaitUntil:
-    visible: "Milk and bread"
+    visible: ".*Milk and bread.*"
     timeout: 15000
 - assertVisible:
     id: "tab-index"

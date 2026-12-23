@@ -1,6 +1,7 @@
 /**
  * S-24 Delete all data (mockup S24_DeleteAll): what goes, "Copies already saved to Photos are not deleted.", type DELETE,
- * then "Delete everything". The button looks dimmed until the word is there but answers a tap with what is missing. The
+ * then "Delete everything". Until the word is there the button is a plain outline one (not the red one) that answers a
+ * tap with what is missing — never a dimmed label (STARTER B-12: 1.3 : 1 contrast on a button that can be pressed). The
  * emptied settings close the app's first-open gate (RootStack), which shows Onboarding.
  */
 import { useRef, useState } from 'react';
@@ -91,7 +92,7 @@ export function DeleteAllScreen() {
         style={styles.gap16}
         testID="delete-confirm"
       />
-      <Button label={t('settings:s24.button')} icon="trash" variant="danger" block loading={busy} onPress={run} style={[styles.gap16, !ok && styles.dim]} testID="delete-everything" />
+      <Button label={t('settings:s24.button')} icon="trash" variant={ok ? 'danger' : 'secondary'} block loading={busy} onPress={run} style={styles.gap16} testID="delete-everything" />
     </PageScroll>
   );
 }
@@ -101,7 +102,6 @@ const styles = StyleSheet.create({
   warning: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   gap12: { marginTop: 12 },
   gap16: { marginTop: 16 },
-  dim: { opacity: 0.4 },
   item: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 10 },
   kept: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 },
 });

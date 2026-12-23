@@ -10,6 +10,10 @@ name: add-note
     timeout: 15000
 - tapOn:
     id: "field-title"
+# iOS keyboard tip of a fresh simulator ("Speed up your typing by sliding…"): close it when it shows.
+- tapOn:
+    text: "Continue"
+    optional: true
 - inputText: ${TITLE}
 - scrollUntilVisible:
     element:

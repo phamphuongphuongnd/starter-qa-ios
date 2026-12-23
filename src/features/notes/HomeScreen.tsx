@@ -4,7 +4,7 @@
  * 500 notes built 6,400 views — cold start 4.4 s, 37 % janky frames, 460 MB). Replace with the app's own home.
  */
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
-import { useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,8 +16,8 @@ import { dayLabel } from '@/i18n/dates';
 import { push } from '@/navigation/push';
 import { useTopOnTabPress } from '@/navigation/useTopOnTabPress';
 import { routes } from '@/routes';
-import { firstContentShown } from '@/theme';
-import { Button, EmptyState, ListRow, TabHeader, Thumbnail } from '@/ui';
+import { firstContentShown, useTheme } from '@/theme';
+import { Button, EmptyState, Icon, ListRow, TabHeader, Thumbnail } from '@/ui';
 import { formatMoneyField } from '@/ui/numberInput';
 
 export function HomeScreen() {
@@ -26,6 +26,9 @@ export function HomeScreen() {
   const list = useRef<FlashListRef<NoteRow>>(null);
   useTopOnTabPress(() => list.current?.scrollToOffset({ offset: 0, animated: true }));
   const add = () => push(routes.newNote());
+  const count = notes.length;
+  // One card like ListGroup's (B-10): the cells draw its background, rounded ends and hairlines.
+  const renderNote = useCallback(({ item, index }: { item: NoteRow; index: number }) => <NoteItem note={item} first={index === 0} last={index === count - 1} />, [count]);
   return (
     <View style={styles.flex} onLayout={firstContentShown}>
       <TabHeader title={t('notes:home.title')} right={<Button label={t('notes:home.new')} icon="plus" size="sm" onPress={add} testID="new-note" />} />
@@ -40,6 +43,7 @@ export function HomeScreen() {
           data={notes}
           keyExtractor={keyOf}
           renderItem={renderNote}
+          extraData={count}
           contentContainerStyle={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingTop: 8, paddingBottom: 24 }}
           maintainVisibleContentPosition={{ disabled: true }}
         />
@@ -49,30 +53,51 @@ export function HomeScreen() {
 }
 
 const keyOf = (n: NoteRow) => String(n.id);
-const renderNote = ({ item }: { item: NoteRow }) => <NoteItem note={item} />;
 
-function NoteItem({ note: n }: { note: NoteRow }) {
+function NoteItem({ note: n, first, last }: { note: NoteRow; first: boolean; last: boolean }) {
+  const { colors, radius } = useTheme();
+  // Keyed by the photo: a recycled cell does not keep another note's "broken" (FlashList reuses cells).
+  const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
+  const photo = n.photoPath && brokenPhoto !== n.photoPath ? n.photoPath : null;
   const money = n.amountCents != null ? '$' + formatMoneyField(n.amountCents) : null;
   return (
-    <ListRow
-      title={n.title}
-      subtitle={[dayLabel(n.date), money].filter(Boolean).join(' · ')}
-      leading={
-        n.photoPath ? (
-          <View style={styles.thumb}>
-            <Thumbnail id={n.photoPath} source={{ uri: appDeps.files.uri(thumbPathFor(n.photoPath)) }} />
+    <View
+      style={{
+        backgroundColor: colors.surface,
+        borderTopLeftRadius: first ? radius.card : 0,
+        borderTopRightRadius: first ? radius.card : 0,
+        borderBottomLeftRadius: last ? radius.card : 0,
+        borderBottomRightRadius: last ? radius.card : 0,
+        overflow: 'hidden',
+      }}
+    >
+      {first ? null : <View style={[styles.hair, { backgroundColor: colors.line }]} />}
+      <ListRow
+        title={n.title}
+        subtitle={[dayLabel(n.date), money].filter(Boolean).join(' · ')}
+        // The same 44 px box with or without a photo: titles line up (B-10); a missing / unreadable photo shows the
+        // note icon instead of an empty box (B-11).
+        leading={
+          // Centred only for the icon: a centred column gives the picture (flex: 1) no width — B-10 fix showed no photos.
+          <View style={[styles.thumb, !photo && styles.center, { backgroundColor: colors.surfaceSunken }]} testID={photo ? `note-thumb-${n.id}` : `note-icon-${n.id}`}>
+            {photo ? (
+              <Thumbnail id={photo} source={{ uri: appDeps.files.uri(thumbPathFor(photo)) }} onError={() => setBrokenPhoto(photo)} />
+            ) : (
+              <Icon name="note" size={22} color={colors.inkMuted} />
+            )}
           </View>
-        ) : undefined
-      }
-      icon={n.photoPath ? undefined : 'note'}
-      chevron
-      onPress={() => push(routes.note(n.id))}
-      testID={`note-${n.id}`}
-    />
+        }
+        chevron
+        onPress={() => push(routes.note(n.id))}
+        testID={`note-${n.id}`}
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   thumb: { width: 44, height: 44, borderRadius: 8, overflow: 'hidden' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  hair: { height: 1 },
 });

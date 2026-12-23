@@ -81,9 +81,12 @@ try {
   $env:STARTER_STORE_PASS = $store
   $env:STARTER_KEY_PASS = $key
   $env:METRO_CACHE_ROOT = Join-Path $app '.metro-cache'
+  # A store bundle never has the QA flag. Gradle does not see an environment variable as an input: after a QA build the
+  # JS bundle task says UP-TO-DATE and the old QA bundle (with dev code) would go into the .aab — so it always reruns.
+  Remove-Item Env:\EXPO_PUBLIC_DEV_BENCH -ErrorAction SilentlyContinue
   Push-Location (Join-Path $app 'android')
   try {
-    & .\gradlew.bat bundleRelease -I (Join-Path $PSScriptRoot 'signing.init.gradle') --max-workers=2 `
+    & .\gradlew.bat :app:createBundleReleaseJsAndAssets --rerun bundleRelease -I (Join-Path $PSScriptRoot 'signing.init.gradle') --max-workers=2 `
       '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=2048m' '-Pkotlin.compiler.execution.strategy=in-process' '-Pkotlin.incremental=false' --console=plain
   } finally { Pop-Location }
   if ($LASTEXITCODE -ne 0) { Fail 'Gradle build failed (see the messages above).' }

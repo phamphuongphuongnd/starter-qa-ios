@@ -3,7 +3,7 @@
  * ./index.ts, tests pass fakes. "Last backup" changes only when the file surely got saved. Files go through streams
  * (stream.ts): nothing here holds a whole backup in memory.
  */
-import { updateSettings } from '@/db/repos/settings';
+import { getSettings, updateSettings } from '@/db/repos/settings';
 
 import { autoBackupFailedAt, runAutoBackup, type AutoEnv, type AutoResult } from './auto';
 import { DEVICE_KEYS, autoBackupMode, getDeviceValue, setDeviceValue, type AutoBackupMode } from './deviceStore';
@@ -81,6 +81,12 @@ function countedSource(src: ByteSource, onRead: (bytes: number) => void): ByteSo
 }
 
 export function makeBackupActions(env: BackupEnv) {
+  /**
+   * The weekly run under way and its folder: app start, app back to the front and the background task share it (never two
+   * backups). A call for ANOTHER folder ("Choose it again" while the run on the lost folder is still going — B-08) waits
+   * for it and then runs on its own.
+   */
+  let autoRun: { folder: string | null; run: Promise<AutoResult> } | null = null;
   const timed = async <T>(what: string, bytes: (r: T) => number, run: () => Promise<T>): Promise<T> => {
     const t0 = Date.now();
     const r = await run();
@@ -213,11 +219,27 @@ export function makeBackupActions(env: BackupEnv) {
       return true;
     },
 
-    /** Background task / app back to the front: a backup only when one is due. Never throws. */
-    async runAutoIfDue(): Promise<AutoResult> {
-      const r = await runAutoBackup(env).catch((): AutoResult => 'failed');
-      if (r !== 'off' && r !== 'not_due') env.tablesChanged?.(['settings']);
-      return r;
+    /**
+     * App start / app back to the front / background task: a backup only when one is due. Never throws. A call while
+     * one runs gets that run (STARTER B-07: the start-up run and the run-on-return can meet).
+     */
+    runAutoIfDue(): Promise<AutoResult> {
+      const folder = getSettings(env.db).backupFolderUri;
+      if (autoRun && autoRun.folder === folder) return autoRun.run;
+      const before = autoRun?.run ?? Promise.resolve();
+      const run: Promise<AutoResult> = before
+        .catch(() => {})
+        .then(() => runAutoBackup(env))
+        .catch((): AutoResult => 'failed')
+        .then((r) => {
+          if (r !== 'off' && r !== 'not_due') env.tablesChanged?.(['settings']);
+          return r;
+        })
+        .finally(() => {
+          if (autoRun?.run === run) autoRun = null;
+        });
+      autoRun = { folder, run };
+      return run;
     },
 
     /** For the screen: "Weekly · to Starter (Google Drive)" and whether the last run failed. */

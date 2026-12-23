@@ -41,6 +41,10 @@ name: tour
 - extendedWaitUntil:
     visible: "Enter a title"
     timeout: 10000
+# iOS keyboard tip of a fresh simulator ("Speed up your typing by sliding…"): close it when it shows.
+- tapOn:
+    text: "Continue"
+    optional: true
 - takeScreenshot: ${P}-04-note-required
 - tapOn:
     id: "field-title"
@@ -59,9 +63,10 @@ name: tour
 - takeScreenshot: ${P}-05-home-one-note
 - tapOn:
     id: "note-1"
+# The title field, not "Delete note": at the largest text size the delete button is below the fold.
 - extendedWaitUntil:
     visible:
-      id: "delete"
+      id: "field-title"
     timeout: 15000
 - takeScreenshot: ${P}-06-note-edit
 - tapOn:

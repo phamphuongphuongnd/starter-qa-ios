@@ -45,9 +45,12 @@ export function Card({
   );
 }
 
-/** A user's photo (a note's thumbnail), covering its box. `recyclingKey` = id: a recycled list cell never shows its old picture. */
-export const Thumbnail = memo(function Thumbnail({ id, source, priority = 'low' }: { id: string; source: ImageSource | number; priority?: 'low' | 'high' }) {
-  return <Bitmap source={source} recyclingKey={id} contentFit="cover" cachePolicy="memory" transition={0} priority={priority} accessible={false} importantForAccessibility="no" style={styles.flex} />;
+/**
+ * A user's photo (a note's thumbnail), covering its box. `recyclingKey` = id: a recycled list cell never shows its old
+ * picture. `onError`: the file is missing or unreadable — the caller shows a stand-in (STARTER B-11: an empty box).
+ */
+export const Thumbnail = memo(function Thumbnail({ id, source, priority = 'low', onError }: { id: string; source: ImageSource | number; priority?: 'low' | 'high'; onError?: () => void }) {
+  return <Bitmap source={source} recyclingKey={id} contentFit="cover" cachePolicy="memory" transition={0} priority={priority} onError={onError} accessible={false} importantForAccessibility="no" style={styles.flex} />;
 });
 
 /**

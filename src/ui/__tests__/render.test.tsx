@@ -165,6 +165,17 @@ describe('controls', () => {
     expect(byLabel(d, 'Busy')[0]!.props.accessibilityState).toMatchObject({ disabled: true, busy: true });
   });
 
+  it('B-14: a button label draws in the WHOLE slack box (centred), the measuring copy keeps the pad — "Add photo" never shows as "Add"', async () => {
+    const c = await render(<Button label="Add photo" icon="image" variant="secondary" onPress={() => {}} />);
+    const copies = c.queryAll((n) => n.type === 'Text' && texts(n).join('') === 'Add photo');
+    const [measure, shown] = copies.map((n) => flat(n.props.style));
+    expect(measure!.opacity).toBe(0);
+    expect(measure!.paddingHorizontal).toBeGreaterThan(0);
+    expect(shown!.paddingHorizontal).toBe(0);
+    expect(shown!.textAlign).toBe('center');
+    expect(shown!.position).toBe('absolute');
+  });
+
   it('chips: a multi chip is a checkbox, a single one says it is selected', async () => {
     const c = await render(
       <>

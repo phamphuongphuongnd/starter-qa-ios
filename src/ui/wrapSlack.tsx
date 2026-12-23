@@ -45,7 +45,10 @@ export function SlackText({
       >
         {children}
       </Txt>
-      <Txt {...rest} style={[style, StyleSheet.absoluteFill, { paddingHorizontal: side }]}>
+      {/* The visible copy gets the WHOLE box (the slack included), centred: with the same padding as the measuring copy its
+          room was exactly the measured width, and a tablet at density 2.0 rounds that down → "Add photo" drew "Add"
+          (STARTER B-14). Centred in the box it sits where the padded copy would, so the look does not change. */}
+      <Txt {...rest} style={[style, StyleSheet.absoluteFill, styles.visible]}>
         {children}
       </Txt>
     </View>
@@ -58,6 +61,7 @@ export function useSlackPad(label: string, fontSize: number): number {
 }
 
 const styles = StyleSheet.create({
+  visible: { paddingHorizontal: 0, textAlign: 'center' },
   box: { flexShrink: 1, minWidth: 0 },
   // A label that wraps on purpose (explicit line break): the box takes the whole button, so glyphs drawn wider than measured still fit (B-170).
   boxGrow: { flexShrink: 1, flexGrow: 1, minWidth: 0 },

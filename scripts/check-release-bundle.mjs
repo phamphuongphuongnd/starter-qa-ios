@@ -26,8 +26,9 @@ const MARKERS = {
   'app/dev/index.tsx': 'Routes (dev)',
   'app/dev/ui.tsx': 'UI kit (dev)',
   'src/ui/dev/Gallery.tsx': 'A label long enough for two lines here',
-  'src/sample/sampleData.ts': 'Milk, eggs, rice',
 };
+// Not src/sample: no screen imports it, a QA build loads sample data by restoring the backup Jest made (STARTER B-06).
+// Metro still blocks it from a store bundle (metro.dev-code.js, src/__tests__/releaseBundleScript.test.ts).
 /** Must be in every bundle: an empty or wrong file must not pass as "clean". */
 const APP_MARKER = 'note/[id]';
 
