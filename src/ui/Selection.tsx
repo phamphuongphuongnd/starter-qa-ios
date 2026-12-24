@@ -22,7 +22,7 @@ export interface SegmentOption<T extends string> {
  * "Fits" is measured, not guessed from the number of letters (A005-B119: "Photos & videos 4,984 | Files 6" stacked at
  * 100 % on ~380 dp though the label is only ~165 dp): an invisible one-line copy of each label, in a room of its own
  * that does not depend on the layout chosen (no measure loop), reports its width. Until it has, the letter count
- * guesses (`segmentedLayout`). The copies are mounted again when the text size changes, so they report the new widths.
+ * guesses (`segmentedLayout`). A copy is mounted again when the text size or its label changes, so it reports again.
  */
 export function Segmented<T extends string>({
   options,
@@ -68,7 +68,9 @@ export function Segmented<T extends string>({
       <View style={styles.measure} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <View key={fontScale} style={styles.measureRoom}>
           {options.map((o, i) => (
-            <Txt key={o.value} accessible={false} onLayout={(e) => onDrawn(i, o.label, e.nativeEvent.layout.width)} style={font(800, 14, 18)}>
+            // Keyed by the label too: a new label of the same width ("1,010" → "1,008") fires no onLayout, the old width
+            // never matched the new label and the estimate (with a stale text scale) stacked the tabs (A005-B132).
+            <Txt key={`${o.value}:${o.label}`} accessible={false} onLayout={(e) => onDrawn(i, o.label, e.nativeEvent.layout.width)} style={font(800, 14, 18)}>
               {o.label}
             </Txt>
           ))}

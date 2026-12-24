@@ -173,7 +173,10 @@ describe('controls', () => {
     expect(measure!.paddingHorizontal).toBeGreaterThan(0);
     expect(shown!.paddingHorizontal).toBe(0);
     expect(shown!.textAlign).toBe('center');
-    expect(shown!.position).toBe('absolute');
+    // The whole box: a full-width copy in an absolute-fill holder, centred up and down too (A005-B127).
+    expect(shown!.width).toBe('100%');
+    const holder = c.queryAll((n) => typeof n.type === 'string' && n.type === 'View' && n.children.includes(copies[1]!))[0]!;
+    expect(flat(holder.props.style)).toMatchObject({ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center' });
   });
 
   it('chips: a multi chip is a checkbox, a single one says it is selected', async () => {

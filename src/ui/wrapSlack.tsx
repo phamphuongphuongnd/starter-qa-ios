@@ -47,10 +47,14 @@ export function SlackText({
       </Txt>
       {/* The visible copy gets the WHOLE box (the slack included), centred: with the same padding as the measuring copy its
           room was exactly the measured width, and a tablet at density 2.0 rounds that down → "Add photo" drew "Add"
-          (STARTER B-14). Centred in the box it sits where the padded copy would, so the look does not change. */}
-      <Txt {...rest} style={[style, StyleSheet.absoluteFill, styles.visible]}>
-        {children}
-      </Txt>
+          (STARTER B-14). Centred in the box it sits where the padded copy would, so the look does not change. Centred up and
+          down too: when the slack makes the measuring copy wrap and the visible one does not, the box is a line taller and
+          the label stuck to its top with the empty line below (A005-B127, "Review and restore" at 200 % on 320 dp). */}
+      <View style={[StyleSheet.absoluteFill, styles.middle]}>
+        <Txt {...rest} style={[style, styles.visible]}>
+          {children}
+        </Txt>
+      </View>
     </View>
   );
 }
@@ -61,7 +65,8 @@ export function useSlackPad(label: string, fontSize: number): number {
 }
 
 const styles = StyleSheet.create({
-  visible: { paddingHorizontal: 0, textAlign: 'center' },
+  visible: { paddingHorizontal: 0, textAlign: 'center', width: '100%' },
+  middle: { justifyContent: 'center' },
   box: { flexShrink: 1, minWidth: 0 },
   // A label that wraps on purpose (explicit line break): the box takes the whole button, so glyphs drawn wider than measured still fit (B-170).
   boxGrow: { flexShrink: 1, flexGrow: 1, minWidth: 0 },

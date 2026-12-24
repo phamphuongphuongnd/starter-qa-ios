@@ -141,6 +141,16 @@ describe('Txt / IconText / SlackText', () => {
     const c = await render(<SlackText pad={8} grow>{'Two\nlines'}</SlackText>);
     expect(flat(hosts(c, (n) => n.type === 'View')[0]!.props.style)).toMatchObject({ flexGrow: 1, flexShrink: 1 });
   });
+
+  it('A005-B127: the drawn copy is centred up and down in the box (the measuring copy may wrap one line more)', async () => {
+    mockWin.fontScale = 2;
+    const c = await render(<SlackText pad={60}>Review and restore</SlackText>);
+    const drawn = hosts(c, (n) => n.type === 'Text' && texts(n).join('') === 'Review and restore').at(-1)!;
+    const holder = hosts(c, (n) => n.type === 'View' && n.children.includes(drawn))[0]!;
+    expect(flat(holder.props.style)).toMatchObject({ position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' });
+    expect(flat(drawn.props.style)).toMatchObject({ textAlign: 'center', width: '100%' });
+    expect(flat(drawn.props.style).position).toBeUndefined();
+  });
 });
 
 // ------------------------------------------------------------------------------------------------ Buttons
@@ -704,6 +714,18 @@ describe('Segmented / Switch / RadioRow / ColorSwatch', () => {
     expect(dirOf(c)).toBeUndefined(); // 150 + 24 + 18 = 192 > 186
     await drawnAs(c, 140, 48);
     expect(dirOf(c)).toBe('row'); // 182 ≤ 186
+  });
+
+  it('A005-B132: a new label of the SAME width ("4,984" → "4,982") mounts a new measuring copy, so it reports again', async () => {
+    const c = await render(files('Photos & videos 4,984'));
+    await act(async () => byRole(c, 'radiogroup')[0]!.props.onLayout({ nativeEvent: { layout: { width: 380 } } }));
+    await drawnAs(c, 165, 48);
+    const before = copies(c)[0]!;
+    await liveAct(async () => root!.render(<ThemeProvider mode="light">{files('Photos & videos 4,982')}</ThemeProvider>));
+    expect(copies(c)[0]).not.toBe(before); // Android fires no onLayout for a same-size frame: only a new view reports
+    expect(copies(c)[1]).toBeDefined();
+    await drawnAs(c, 165, 48);
+    expect(dirOf(c)).toBe('row');
   });
 
   it('Selection:69 text size changes: the copies are mounted again and their new widths decide (200 %: stacked when it does not fit)', async () => {

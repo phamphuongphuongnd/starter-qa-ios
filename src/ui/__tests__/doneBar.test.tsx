@@ -109,9 +109,18 @@ describe('TextField on an iPhone', () => {
     expect(accessories()).toHaveLength(0);
   });
 
+  it('the accessory\'s own view in the field row never shows: opacity 0, no colour of its own (B-DB-01)', async () => {
+    await show(<TextField label="Amount" keyboardType="decimal-pad" value="" onChangeText={noop} testID="amount" />);
+    const own = accessories()[0]!;
+    // A new native view is un-hidden by its first layout: as wide as the screen, over the input, grey on Edit note.
+    expect(StyleSheet.flatten(own.props.style)).toMatchObject({ opacity: 0, position: 'absolute' });
+    expect(own.props.backgroundColor).toBeUndefined();
+    // The bar itself (mounted in the keyboard) keeps its colour.
+    expect(StyleSheet.flatten(bars()[0]!.props.style).backgroundColor).toBe(palettes.light.surfaceSunken);
+  });
+
   it('follows the theme: light and dark', async () => {
     await show(<TextField label="Amount" keyboardType="decimal-pad" value="" onChangeText={noop} testID="amount" />);
-    expect(accessories()[0]!.props.backgroundColor).toBe(palettes.light.surfaceSunken);
     expect(StyleSheet.flatten(bars()[0]!.props.style)).toMatchObject({ backgroundColor: palettes.light.surfaceSunken, borderTopColor: palettes.light.line });
     await show(<TextField label="Amount" keyboardType="decimal-pad" value="" onChangeText={noop} testID="amount" />, 'dark');
     expect(StyleSheet.flatten(bars()[0]!.props.style)).toMatchObject({ backgroundColor: palettes.dark.surfaceSunken, borderTopColor: palettes.dark.line });

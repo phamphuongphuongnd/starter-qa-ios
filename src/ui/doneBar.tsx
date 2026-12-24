@@ -36,7 +36,12 @@ export function useDoneBarId(keyboardType: KeyboardTypeOptions | undefined): str
 export function KeyboardDoneBar({ nativeID }: { nativeID: string }) {
   const { colors } = useTheme();
   return (
-    <InputAccessoryView nativeID={nativeID} backgroundColor={colors.surfaceSunken}>
+    // `ghost`: the accessory's own native view stays in the field's row (absolute, as wide as the screen). Fabric hides it
+    // in updateProps, but the first layout of a NEW view un-hides it (`hidden = displayType == None`): a grey box over the
+    // field, past the right edge, on top of the input (STARTER B-DB-01). Opacity 0 hides it for good and lets taps through;
+    // the bar itself is mounted in the keyboard's view, not under it. No `backgroundColor` prop: that one paints the same
+    // native view; the bar's own View has the colour.
+    <InputAccessoryView nativeID={nativeID} style={styles.ghost}>
       <View testID="keyboard-done-bar" style={[styles.bar, { backgroundColor: colors.surfaceSunken, borderTopColor: colors.line }]}>
         <Button
           variant="text"
@@ -53,5 +58,6 @@ export function KeyboardDoneBar({ nativeID }: { nativeID: string }) {
 }
 
 const styles = StyleSheet.create({
+  ghost: { opacity: 0 },
   bar: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 8, borderTopWidth: StyleSheet.hairlineWidth },
 });
