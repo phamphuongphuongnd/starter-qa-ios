@@ -58,6 +58,8 @@ name: tour
 - tapOn:
     id: "field-title"
 - inputText: "Milk and bread"
+# Largest text on a small iPhone: Save sits under the keyboard's prediction bar and the tap picks a word (run 51514346879).
+- hideKeyboard
 - scrollUntilVisible:
     element:
       id: "save"

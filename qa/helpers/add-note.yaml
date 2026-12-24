@@ -31,6 +31,8 @@ name: add-note
           timeout: 3000
       - inputText: ${TITLE}
 - assertVisible: ".*${TITLE}.*"
+# Save must not sit under the keyboard (its prediction bar took the tap on a small iPhone at the largest text).
+- hideKeyboard
 - scrollUntilVisible:
     element:
       id: "save"

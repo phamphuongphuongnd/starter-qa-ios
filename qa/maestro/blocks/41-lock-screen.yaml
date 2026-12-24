@@ -3,15 +3,22 @@ name: blocks-41-lock-screen
 ---
 # ST-LK-15 (2/3): App lock on + a cold start → the lock screen from the first frame, the Face ID prompt comes by itself
 # (no face now: 41-lock-screen.pre.sh stopped the matches), nothing of the notes shows.
+# While the system Face ID prompt is up, Maestro's tree is the system window only (the app's ids are gone — run
+# 51514346879), so: the lock screen if caught before the prompt, then the prompt itself; the screenshot shows both.
 - launchApp
+- runFlow:
+    when:
+      visible:
+        id: "lock-screen"
+    commands:
+      - takeScreenshot: 41-lock-screen-before-prompt
 - extendedWaitUntil:
-    visible:
-      id: "lock-screen"
+    visible: "Face ID"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 41-lock-screen
-# The system Face ID prompt came by itself (it covers the app's own text in the tree — run 51502790367).
-- assertVisible: "Face ID"
 - assertNotVisible:
     id: "new-note"
+- assertNotVisible:
+    id: "tab-index"
