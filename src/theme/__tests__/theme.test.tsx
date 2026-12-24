@@ -5,7 +5,7 @@ import { createRoot } from 'test-renderer';
 import { THEMES, ThemeProvider, resolveScheme, useTheme, withAlpha } from '../ThemeProvider';
 import { forceBars, resetForcedBars, useForcedBars } from '../systemBars';
 import { firstContentShown, hideSplash, keepSplash, resetSplash } from '../splash';
-import { atLeastScale, gridColumns, segmentedLayout, valueRowStacked } from '../textScale';
+import { atLeastScale, gridColumns, segmentedLayout, segmentedLayoutMeasured, valueRowStacked } from '../textScale';
 
 const mockSplash = { prevent: 0, hide: 0 };
 const mockSplashOptions: unknown[] = [];
@@ -63,6 +63,15 @@ describe('text scale (product.md §5.0: 200 %)', () => {
     expect(segmentedLayout(358, 2, 2, 7)).toBe('row'); // Yes | Not yet at 200 % (mockup S-10)
     expect(segmentedLayout(288, 2, 2, 9)).toBe('stack');
     expect(segmentedLayout(288, 2, 1, 30)).toBe('row');
+  });
+
+  it('segmented, measured (A005-B119): the widest drawn label + 18 dp against its share of the room less 8 dp', () => {
+    expect(segmentedLayout(380, 1, 2, 21)).toBe('stack'); // the guess for "Photos & videos 4,984 | Files 6"
+    expect(segmentedLayoutMeasured(380, [165, 48])).toBe('row'); // what it really takes (~165 dp at 100 %)
+    expect(segmentedLayoutMeasured(380, [168, 48])).toBe('row'); // exactly the share (186)
+    expect(segmentedLayoutMeasured(380, [169, 48])).toBe('stack');
+    expect(segmentedLayoutMeasured(380, [330, 96])).toBe('stack'); // the same at 200 %
+    expect(segmentedLayoutMeasured(328, [999])).toBe('row'); // one option: nothing to share
   });
 });
 

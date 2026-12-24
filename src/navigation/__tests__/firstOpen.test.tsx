@@ -77,8 +77,22 @@ it('fresh install: Next, Next, Get started → Home, and onboarding is gone', as
       expect([testID, press]).toEqual([testID, expect.any(Function)]);
       press!();
     });
+  // The phone's pager tells where a slide landed; Next takes no tap while one is on its way (STARTER B-OB2).
+  const landed = (page: number) =>
+    act(async () => {
+      let pager: TestInstance | undefined;
+      let width = 0;
+      walk(root.container, (n) => {
+        if (typeof n === 'string') return;
+        if (n.props.testID === 'onboarding-pager' && typeof n.props.onScroll === 'function') pager = n;
+        if (n.props.testID === 'onboarding-page-notes' && !width) width = [n.props.style].flat(9).reduce((w, s) => s?.width ?? w, 0);
+      });
+      pager!.props.onScroll({ nativeEvent: { contentOffset: { x: page * width, y: 0 } } });
+    });
   await tap('onboarding-next');
+  await landed(1);
   await tap('onboarding-next');
+  await landed(2);
   await tap('get-started');
   await tap('get-started'); // a second fast tap changes nothing
   // expo-sqlite's change event on the phone.

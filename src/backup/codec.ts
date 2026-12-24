@@ -102,7 +102,7 @@ export const SELF_CHECK = {
   gcm: {
     key: '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
     nonce: 'a0a1a2a3a4a5a6a7a8a9aaab',
-    aad: '74657270626f6f6b2d67636d2d73656c662d636865636b', // "terpbook-gcm-self-check"
+    aad: '74657270626f6f6b2d67636d2d73656c662d636865636b', // "terpbook-gcm-self-check" — a FIXED test vector (copied with A010's engine): renaming it would change `sealed`, which must then be computed again; it never reaches a file or the screen
     plain: '6261636b757020706c61696e20627974657320e29c932030313233343536373839', // "backup plain bytes ✓ 0123456789"
     sealed: '84791f4630bb22cf0e04eebd2718b9aa15df79f20e24625cad3c15b24a9d4239eb612c1f8c13994ee9dad5c723bbffe390',
   },

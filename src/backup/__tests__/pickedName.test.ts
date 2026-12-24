@@ -2,14 +2,15 @@
 import { shownFileName } from '../pickedName';
 
 it('shownFileName: last part only, hidden characters out, at most 60 characters with the end kept', () => {
-  expect(shownFileName('ChibiSketch-2026-12-08.chibibackup')).toBe('ChibiSketch-2026-12-08.chibibackup');
-  expect(shownFileName('../../data/x.chibibackup')).toBe('x.chibibackup');
-  expect(shownFileName('C:\\tmp\\x.chibibackup')).toBe('x.chibibackup');
+  expect(shownFileName('Starter-2026-12-08.starterbackup')).toBe('Starter-2026-12-08.starterbackup');
+  expect(shownFileName('../../data/x.starterbackup')).toBe('x.starterbackup');
+  expect(shownFileName('C:\\tmp\\x.starterbackup')).toBe('x.starterbackup');
   expect(shownFileName(' a\n\u202eb\u0000\u200b  c ')).toBe('a b c');
-  expect(shownFileName('Bản sao lưu 🎨.chibibackup')).toBe('Bản sao lưu 🎨.chibibackup');
-  const long = shownFileName(`${'🎨'.repeat(300)}-2026.chibibackup`)!;
+  expect(shownFileName('Bản sao lưu 🎨.starterbackup')).toBe('Bản sao lưu 🎨.starterbackup');
+  const long = shownFileName(`${'🎨'.repeat(300)}-2026.starterbackup`)!;
   expect(Array.from(long)).toHaveLength(60);
-  expect(long.endsWith('2026.chibibackup')).toBe(true);
+  // The last 16 characters are kept (the extension + the end of the date).
+  expect(long.endsWith('…' + '026.starterbackup'.slice(-16))).toBe(true);
   expect(long.startsWith('🎨🎨')).toBe(true);
   for (const none of [undefined, null, 5, '', '  ', 'folder/', '\u202e']) expect(shownFileName(none)).toBeUndefined();
 });

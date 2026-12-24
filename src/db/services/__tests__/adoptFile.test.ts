@@ -10,8 +10,8 @@ import { adoptFile, filePathOfUri, incomingPartFor, isInside, type AdoptOps } fr
 import { cleanUpOnStart } from '../housekeeping';
 import { APP_ROOTS, INCOMING_DIR } from '../paths';
 
-const DOCS = 'file:///data/user/0/com.mandaglobalvn.chibisketch/files/';
-const CACHE = 'file:///data/user/0/com.mandaglobalvn.chibisketch/cache/';
+const DOCS = 'file:///data/user/0/com.mandaglobalvn.starter/files/';
+const CACHE = 'file:///data/user/0/com.mandaglobalvn.starter/cache/';
 
 /** A tiny file system of absolute URIs; records every operation; can fail one of them. */
 function fakeOps(fail?: 'copy' | 'move' | 'deleteUri') {
@@ -83,10 +83,10 @@ describe('adoptFile: cache → files/ by copy, never by move', () => {
 
   it('inside / outside files/ whatever the slashes and escapes', () => {
     expect(isInside(`${DOCS}results/a.jpg`, DOCS)).toBe(true);
-    expect(isInside('file:/data/user/0/com.mandaglobalvn.chibisketch/files/a.jpg', DOCS)).toBe(true);
-    expect(isInside('file:///data/user/0/com.mandaglobalvn.chibisketch/files//a%20b.jpg', DOCS.slice(0, -1))).toBe(true);
+    expect(isInside('file:/data/user/0/com.mandaglobalvn.starter/files/a.jpg', DOCS)).toBe(true);
+    expect(isInside('file:///data/user/0/com.mandaglobalvn.starter/files//a%20b.jpg', DOCS.slice(0, -1))).toBe(true);
     expect(isInside(`${CACHE}a.jpg`, DOCS)).toBe(false);
-    expect(isInside('file:///data/user/0/com.mandaglobalvn.chibisketch/files-other/a.jpg', DOCS)).toBe(false);
+    expect(isInside('file:///data/user/0/com.mandaglobalvn.starter/files-other/a.jpg', DOCS)).toBe(false);
     expect(filePathOfUri('file:///x/100%.jpg')).toBe('/x/100%.jpg');
   });
 

@@ -270,7 +270,7 @@ describe('§3.13 a bad file never touches the data on the phone', () => {
 
   it('another app’s stream (valid checks, wrong app id) → not_backup', async () => {
     const { dst, untouched } = await phoneAndFile(null);
-    expect(await code(open(dst, await streamAs({ app: 'terpbook' }), null))).toBe('not_backup');
+    expect(await code(open(dst, await streamAs({ app: 'otherapp' }), null))).toBe('not_backup');
     untouched();
   });
 

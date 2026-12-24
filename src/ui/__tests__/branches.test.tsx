@@ -661,6 +661,64 @@ describe('Segmented / Switch / RadioRow / ColorSwatch', () => {
     expect(flat(byRole(c, 'radiogroup')[0]!.props.style).flexDirection).toBe('row');
   });
 
+  /** The invisible one-line copies Segmented measures its labels with (A005-B119). */
+  const copies = (c: TestInstance) => hosts(c, (n) => n.type === 'Text' && n.props.accessible === false && !!n.props.onLayout);
+  const drawnAs = (c: TestInstance, ...w: number[]) => act(async () => copies(c).forEach((t, i) => t.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: w[i], height: 18 } } })));
+  const dirOf = (c: TestInstance) => flat(byRole(c, 'radiogroup')[0]!.props.style).flexDirection;
+  const files = (photos: string, icon?: 'grid') => (
+    <Segmented
+      options={[
+        { value: 'p', label: photos, icon },
+        { value: 'f', label: 'Files 6' },
+      ]}
+      value="p"
+      onChange={() => {}}
+    />
+  );
+
+  it('Selection:45/55 A005-B119: "Photos & videos 4,984 | Files 6" at 100 % on 380 dp — guessed stacked, side by side once measured', async () => {
+    const c = await render(files('Photos & videos 4,984'));
+    expect(texts(copies(c)[0]!)).toEqual(['Photos & videos 4,984']); // hidden from screen readers, no layout of their own
+    const room = hosts(c, (n) => n.props.importantForAccessibility === 'no-hide-descendants')[0]!;
+    expect(flat(room.props.style)).toMatchObject({ position: 'absolute', width: 0, height: 0, opacity: 0 });
+    await act(async () => byRole(c, 'radiogroup')[0]!.props.onLayout({ nativeEvent: { layout: { width: 380 } } }));
+    expect(dirOf(c)).toBeUndefined(); // the letter-count guess: 190 dp > 184
+    await drawnAs(c, 165, 48);
+    expect(dirOf(c)).toBe('row'); // really 165 + 18 ≤ 186
+    await drawnAs(c, 165, 48); // the same widths again: nothing changes (Selection:55 same → kept)
+    expect(dirOf(c)).toBe('row');
+    await drawnAs(c, 170, 48); // a little wider than the share: stacked
+    expect(dirOf(c)).toBeUndefined();
+  });
+
+  it('Selection:45/50 a new label is guessed again until measured; an icon counts 24 dp', async () => {
+    const c = await render(files('Photos & videos 4,984'));
+    await act(async () => byRole(c, 'radiogroup')[0]!.props.onLayout({ nativeEvent: { layout: { width: 380 } } }));
+    await drawnAs(c, 165, 48);
+    expect(dirOf(c)).toBe('row');
+    await liveAct(async () => root!.render(<ThemeProvider mode="light">{files('Photos & videos 12,984')}</ThemeProvider>));
+    expect(dirOf(c)).toBeUndefined(); // old width belongs to the old label: the guess again (22 letters)
+    await liveAct(async () => root!.render(<ThemeProvider mode="light">{files('Photos 4', 'grid')}</ThemeProvider>));
+    expect(dirOf(c)).toBe('row'); // guess: 8 + 3 letters fit
+    await drawnAs(c, 150, 48);
+    expect(dirOf(c)).toBeUndefined(); // 150 + 24 + 18 = 192 > 186
+    await drawnAs(c, 140, 48);
+    expect(dirOf(c)).toBe('row'); // 182 ≤ 186
+  });
+
+  it('Selection:69 text size changes: the copies are mounted again and their new widths decide (200 %: stacked when it does not fit)', async () => {
+    const c = await render(files('Photos & videos 4,984'));
+    await act(async () => byRole(c, 'radiogroup')[0]!.props.onLayout({ nativeEvent: { layout: { width: 380 } } }));
+    await drawnAs(c, 165, 48);
+    const before = copies(c)[0]!;
+    mockWin.fontScale = 2;
+    await liveAct(async () => root!.render(<ThemeProvider mode="light">{files('Photos & videos 4,984')}</ThemeProvider>));
+    expect(copies(c)[0]).not.toBe(before); // a new copy: it reports its width again
+    expect(dirOf(c)).toBe('row'); // the last widths hold meanwhile (no jump)
+    await drawnAs(c, 330, 96);
+    expect(dirOf(c)).toBeUndefined();
+  });
+
   it('Selection:117 disabled switch: dimmed and announced as disabled', async () => {
     const c = await render(<Switch value={false} disabled onValueChange={() => {}} accessibilityLabel="Shading" />);
     const s = byLabel(c, 'Shading');

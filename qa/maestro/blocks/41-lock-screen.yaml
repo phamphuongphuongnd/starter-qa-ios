@@ -11,6 +11,7 @@ name: blocks-41-lock-screen
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 41-lock-screen
-- assertVisible: ".*Face ID or your passcode.*"
+# The system Face ID prompt came by itself (it covers the app's own text in the tree — run 51502790367).
+- assertVisible: "Face ID"
 - assertNotVisible:
     id: "new-note"

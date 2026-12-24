@@ -33,7 +33,7 @@ export const SELF_CHECK_VECTORS: readonly { password: string; salt: string; iter
   },
   // 1 000 rounds, 32 bytes (the backup key length).
   {
-    password: '6576656e6c656173652d6b64662d73656c662d636865636b', // "evenlease-kdf-self-check"
+    password: '6576656e6c656173652d6b64662d73656c662d636865636b', // "evenlease-kdf-self-check" — a FIXED test vector (copied with A008's engine): renaming it would change `key`, which must then be computed again; never shown or stored
     salt: '30313233343536373839616263646566', // "0123456789abcdef"
     iterations: 1000,
     keyLength: 32,

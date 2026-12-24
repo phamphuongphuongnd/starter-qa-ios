@@ -95,9 +95,9 @@ function mockAdd(name: string, data: number[]): string {
   return uri;
 }
 
-const NAME = 'ChibiSketch-2026-12-08.chibibackup';
-const SECOND = 'ChibiSketch-2026-12-08 (2).chibibackup';
-const THIRD = 'ChibiSketch-2026-12-08 (3).chibibackup';
+const NAME = 'Starter-2026-12-08.starterbackup';
+const SECOND = 'Starter-2026-12-08 (2).starterbackup';
+const THIRD = 'Starter-2026-12-08 (3).starterbackup';
 const folderNow = () => Object.fromEntries(mockBox.docs.map((d) => [d.name, d.data]));
 /** A source giving one byte per read, so a copy takes several pieces. */
 const bytewise = (...data: number[]) => {
@@ -122,10 +122,10 @@ describe.each(['phone', 'drive', 'ios'] as const)('back up into the same folder 
   });
 
   it('a name in other letters counts as taken; other files are left alone', async () => {
-    mockAdd('CHIBISKETCH-2026-12-08.ChibiBackup', [9]);
+    mockAdd('STARTER-2026-12-08.StarterBackup', [9]);
     mockAdd('holiday.jpg', [8]);
     expect(await backUp(1)).toBe(SECOND);
-    expect(folderNow()).toEqual({ 'CHIBISKETCH-2026-12-08.ChibiBackup': [9], 'holiday.jpg': [8], [SECOND]: [1] });
+    expect(folderNow()).toEqual({ 'STARTER-2026-12-08.StarterBackup': [9], 'holiday.jpg': [8], [SECOND]: [1] });
   });
 
   it.each(['list', 'create', 'open', 'write', 'close'] as const)('%s fails: not saved, only the new file goes, the earlier backup stays', async (at) => {

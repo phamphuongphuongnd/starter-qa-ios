@@ -5,6 +5,11 @@ name: blocks-30-export
 # name is checked by check.sh on the cached copy: Starter-notes-YYYY-MM-DD-HHmm.pdf, never ".pdf.pdf"). The PDF is
 # exported last so it is the one left in the cache (check.sh renders its page 1 for the margins, ST-EX-15).
 - runFlow: ../../helpers/open-app.yaml
+# Its own note: not depending on 20-reminder (run 51502790367: no note → "No notes to export").
+- runFlow:
+    file: ../../helpers/add-note.yaml
+    env:
+      TITLE: "Export me"
 - tapOn:
     id: "tab-settings"
 - scrollUntilVisible:

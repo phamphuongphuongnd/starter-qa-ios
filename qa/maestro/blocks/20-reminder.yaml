@@ -47,6 +47,8 @@ name: blocks-20-reminder
     text: "Continue"
     optional: true
 - inputText: "Call mom"
+# The keyboard stays up after typing: Save would sit under it and the tap land on a key (run 51502790367).
+- hideKeyboard
 - scrollUntilVisible:
     element:
       id: "remind-switch"

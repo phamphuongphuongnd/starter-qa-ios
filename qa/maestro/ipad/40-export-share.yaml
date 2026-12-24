@@ -3,8 +3,13 @@ name: ipad-40-export-share
 ---
 # ST-EX-14: Settings → Export notes → PDF → Share on iPad = a popover that must be anchored (modules/ios-files `share`;
 # an unanchored one aborts the app). The popover is not in Maestro's tree on iPad: the check is that the app is still
-# there after it opened and was dismissed (run-lane.sh fails the lane on any crash report). The earlier tours left notes.
+# there after it opened and was dismissed (run-lane.sh fails the lane on any crash report).
 - runFlow: ../../helpers/open-app.yaml
+# Its own note: the export must not depend on an earlier flow (run 51502790367: the tour failed → "No notes to export").
+- runFlow:
+    file: ../../helpers/add-note.yaml
+    env:
+      TITLE: "Export me"
 - tapOn:
     id: "tab-settings"
 - scrollUntilVisible:

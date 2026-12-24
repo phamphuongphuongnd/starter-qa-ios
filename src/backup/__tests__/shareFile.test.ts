@@ -26,9 +26,9 @@ describe('shareFileWith (iOS QA B3)', () => {
   });
 
   it.each([
-    ['picture', 'file:///c/ChibiSketch-1.jpg', 'image/jpeg'],
-    ['video', 'file:///c/ChibiSketch-1.mp4', 'video/mp4'],
-    ['backup', 'file:///c/ChibiSketch-2026-12-16.chibibackup', 'application/octet-stream'],
+    ['picture', 'file:///c/Starter-1.jpg', 'image/jpeg'],
+    ['video', 'file:///c/Starter-1.mp4', 'video/mp4'],
+    ['backup', 'file:///c/Starter-2026-12-16.starterbackup', 'application/octet-stream'],
   ])('iPhone, %s: no type is declared, so expo-sharing keeps the file name (no ".jpg.jpeg")', async (_, uri, mimeType) => {
     const d = deps({ isIos: true });
     await expect(shareFileWith(d, uri, { mimeType, dialogTitle: 'Share' })).resolves.toBe(true);

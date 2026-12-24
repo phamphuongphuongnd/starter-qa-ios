@@ -9,7 +9,7 @@ export { FONT_FAMILY, LINE_COLORS, dangerGround, fixed, font, levelColor, lineCo
 export type { ColorKey, FontWeight, LineColor, Palette, Scheme, Shadows, TypeKey } from './tokens';
 export { contrastRatio, luminance } from './contrast';
 export { roomyLineHeight } from './lineRoom';
-export { MAX_FONT_SCALE, ONE_COLUMN_SCALE, TABLET_WIDTH, atLeastScale, cellBasis, gridColumns, isTabletWidth, segmentedLayout, valueRowStacked } from './textScale';
+export { MAX_FONT_SCALE, ONE_COLUMN_SCALE, TABLET_WIDTH, atLeastScale, cellBasis, gridColumns, isTabletWidth, SEGMENT_ICON, SEGMENT_PAD, segmentedLayout, segmentedLayoutMeasured, valueRowStacked } from './textScale';
 export type { SegmentedLayout } from './textScale';
 export { ForcedSystemBars, SystemBars, forceBars, useAppNightMode, useForcedBars, useSystemBarsStyle } from './systemBars';
 export { FONT_ASSETS, useAppFonts } from './fonts';

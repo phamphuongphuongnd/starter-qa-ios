@@ -7,6 +7,8 @@ export const TITLE_MAX_SCALE = 1.5;
 export const BAR_MAX_SCALE = 1.5;
 /** Reading column on tablets and in landscape (A001 B-82: text stretched over 1280 dp while the buttons were centred). */
 export const COLUMN_MAX = 600;
+/** Next / Back wait for the slide before taking another tap — but no longer than this (a slide that never reports back). */
+export const SLIDE_MAX_MS = 600;
 
 export type ArtSize = 'full' | 'compact' | 'none';
 

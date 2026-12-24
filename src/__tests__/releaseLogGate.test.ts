@@ -24,7 +24,6 @@ const ALLOWED = new Set([
   'src/diag/devLog.ts', // the gate itself (__DEV__ / EXPO_PUBLIC_DEV_BENCH)
   'src/perf/marks.ts', // EXPO_PUBLIC_PERF_MARKS only
   'src/perf/startMark.ts', // EXPO_PUBLIC_PERF_MARKS only
-  'src/camera/ChibiCamera.tsx', // camera start time, behind its BENCH flag (__DEV__ / EXPO_PUBLIC_DEV_BENCH)
 ]);
 
 describe('no ungated console.log / info / debug in a store build', () => {

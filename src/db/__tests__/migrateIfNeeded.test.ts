@@ -67,7 +67,7 @@ describe('migrateIfNeeded (PRAGMA user_version fast path)', () => {
   });
 
   it('a migration that fails half-way: rolled back, user_version unchanged → the next start runs it again', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'chibi-mig-'));
+    const dir = mkdtempSync(join(tmpdir(), 'starter-mig-'));
     try {
       cpSync(DRIZZLE, dir, { recursive: true });
       const journalPath = join(dir, 'meta/_journal.json');

@@ -16,7 +16,7 @@ import { routes } from '@/routes';
 import { firstContentShown, useTheme } from '@/theme';
 import { Button, Icon, PageDots, showToast, Txt, useBackStep } from '@/ui';
 
-import { artSize, BAR_MAX_SCALE, clampPage, COLUMN_MAX, hasMoreBelow, pageAt, settledPage, TITLE_MAX_SCALE, type ArtSize } from './layout';
+import { artSize, BAR_MAX_SCALE, clampPage, COLUMN_MAX, hasMoreBelow, pageAt, settledPage, SLIDE_MAX_MS, TITLE_MAX_SCALE, type ArtSize } from './layout';
 import { ONBOARDING_PAGES, type OnboardingPage } from './pages';
 
 /** "Skip" and "Get started": the flag, then Home once the gate has seen it. */
@@ -53,6 +53,12 @@ export function OnboardingScreen({ pages = ONBOARDING_PAGES }: { pages?: readonl
   const count = pages.length;
   const last = count - 1;
   const [page, setPage] = useState(0);
+  // The one truth about the page (handlers read it, not a render's `page`, which can be a frame behind).
+  const pageRef = useRef(0);
+  const show = (i: number) => {
+    pageRef.current = i;
+    setPage(i);
+  };
   // The pager's own size (the window minus the safe area, the bars): every page is exactly this wide and high.
   const [box, setBox] = useState({ width: 0, height: 0 });
   const width = box.width || win.width;
@@ -62,10 +68,17 @@ export function OnboardingScreen({ pages = ONBOARDING_PAGES }: { pages?: readonl
 
   // Where Next / Back are sliding to: until the pager is there, its scroll events still pass the old page.
   const target = useRef<number | null>(null);
-  const goTo = (i: number) => {
-    const next = clampPage(i, count);
+  const sentAt = useRef(0);
+  // STARTER B-OB2 (iOS): one Next jumped two pages — the pager was moved twice (a `contentOffset` prop that followed the
+  // page + scrollTo). Now only scrollTo moves it, and a tap while a slide is on its way is not taken (a slide that never
+  // reports back is given up after SLIDE_MAX_MS).
+  const goTo = (step: -1 | 1) => {
+    if (target.current !== null && Date.now() - sentAt.current < SLIDE_MAX_MS) return;
+    const next = clampPage(pageRef.current + step, count);
+    if (next === pageRef.current) return;
     target.current = next;
-    setPage(next);
+    sentAt.current = Date.now();
+    show(next);
     pager.current?.scrollTo({ x: next * width, animated: true });
   };
 
@@ -73,7 +86,7 @@ export function OnboardingScreen({ pages = ONBOARDING_PAGES }: { pages?: readonl
   // front — BackHandler is global.
   const focused = useIsFocused();
   useBackStep(focused && page > 0, () => {
-    goTo(page - 1);
+    goTo(-1);
     return true;
   });
 
@@ -85,16 +98,28 @@ export function OnboardingScreen({ pages = ONBOARDING_PAGES }: { pages?: readonl
     AccessibilityInfo.announceForAccessibility(`${t('onboarding:page', { page: page + 1, total: count })}. ${pages[page]!.title()}`);
   }, [page, count, pages]);
 
-  const onSwipe = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const onDrag = () => {
     target.current = null; // the finger wins over a slide still on its way
-    setPage(pageAt(e.nativeEvent.contentOffset.x, width, count));
+  };
+  const onSwipe = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    // iOS also ends a scrollTo slide here: one cut short on its way is not where the user went.
+    if (target.current !== null) return onScroll(e);
+    show(pageAt(e.nativeEvent.contentOffset.x, width, count));
   };
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const settled = settledPage(e.nativeEvent.contentOffset.x, width, count);
     if (settled === null) return;
     if (target.current !== null && settled !== target.current) return; // still leaving the old page
     target.current = null;
-    setPage(settled);
+    show(settled);
+  };
+  // Turned or resized (tablet split screen, rotation): stay on the same page, not between two. Only a new width moves
+  // it — content that merely re-reports its size must not cut a slide short.
+  const contentW = useRef(0);
+  const onContent = (w: number) => {
+    if (w === contentW.current) return;
+    contentW.current = w;
+    pager.current?.scrollTo({ x: (target.current ?? pageRef.current) * width, animated: false });
   };
   const onBox = (e: LayoutChangeEvent) => {
     const { width: w, height: h } = e.nativeEvent.layout;
@@ -110,7 +135,7 @@ export function OnboardingScreen({ pages = ONBOARDING_PAGES }: { pages?: readonl
     >
       <View style={styles.top}>
         {page > 0 ? (
-          <Button variant="text" icon="left" label={t('onboarding:back')} maxScale={BAR_MAX_SCALE} onPress={() => goTo(page - 1)} testID="onboarding-back" />
+          <Button variant="text" icon="left" label={t('onboarding:back')} maxScale={BAR_MAX_SCALE} onPress={() => goTo(-1)} testID="onboarding-back" />
         ) : (
           <View />
         )}
@@ -121,6 +146,7 @@ export function OnboardingScreen({ pages = ONBOARDING_PAGES }: { pages?: readonl
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
+        onScrollBeginDrag={onDrag}
         onMomentumScrollEnd={onSwipe}
         onScroll={onScroll}
         scrollEventThrottle={32}
@@ -129,9 +155,7 @@ export function OnboardingScreen({ pages = ONBOARDING_PAGES }: { pages?: readonl
         // Next / Back, which say where they went.
         importantForAccessibility="no"
         onLayout={onBox}
-        // Turned or resized (tablet split screen, rotation): stay on the same page, not between two.
-        contentOffset={{ x: page * width, y: 0 }}
-        onContentSizeChange={() => pager.current?.scrollTo({ x: page * width, animated: false })}
+        onContentSizeChange={onContent}
         style={styles.flex}
         testID="onboarding-pager"
       >
@@ -146,7 +170,7 @@ export function OnboardingScreen({ pages = ONBOARDING_PAGES }: { pages?: readonl
           </View>
         ) : null}
         {page < last ? (
-          <Button block label={t('onboarding:next')} onPress={() => goTo(page + 1)} testID="onboarding-next" />
+          <Button block label={t('onboarding:next')} onPress={() => goTo(1)} testID="onboarding-next" />
         ) : (
           <Button block label={t('onboarding:start')} onPress={finish} testID="get-started" />
         )}

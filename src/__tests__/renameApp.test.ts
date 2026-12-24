@@ -122,7 +122,7 @@ const isText = (rel: string) => !readFileSync(join(dir, rel)).includes(0);
 
   describe('a real run', () => {
     let out: ReturnType<typeof run>;
-    const OWN = 'APP.md'; // the app's own note, written before the copy (A011: "close the starter" became "close sayso")
+    const OWN = 'APP.md'; // the app's own note, written before the copy (A011: "close the starter" became "close <the new app's short name>")
     const OWN_TEXT = '# Notes\nCopied from the starter on 23/12; close the starter lane. STARTER: keep.\n';
     beforeAll(() => {
       writeFileSync(join(dir, OWN), OWN_TEXT);

@@ -1,6 +1,6 @@
 /**
- * Text size rules (product.md §5.0: text up to 200 % without breaking). Layout decisions use (width, fontScale), never
- * how long a text happens to be. Pure, for tests.
+ * Text size rules (product.md §5.0: text up to 200 % without breaking). Layout decisions use (width, fontScale) — or,
+ * for the Segmented control, the labels' measured widths. Pure, for tests.
  */
 
 /** Text grows with the phone's setting up to 200 %, never past it (Txt sets `maxFontSizeMultiplier`). */
@@ -33,8 +33,10 @@ export function valueRowStacked(fontScale: number): boolean {
 }
 
 /**
- * Segmented control: 'row' when every option has room for its label, else 'stack' (one option per row). `width` is the
- * control's own room; `longest` the number of letters of the longest label (≈ 0.58 em each at 14 px, + 20 dp padding).
+ * Segmented control, first guess: 'row' when every option has room for its label, else 'stack' (one option per row).
+ * `width` is the control's own room; `longest` the number of letters of the longest label (≈ 0.58 em each at 14 px, +
+ * 20 dp padding). Only until the labels are measured (`segmentedLayoutMeasured`): letters differ too much in width —
+ * "Photos & videos 4,984" is ~165 dp at 100 %, the guess said 190 (A005-B119).
  */
 export type SegmentedLayout = 'row' | 'stack';
 export function segmentedLayout(width: number, fontScale: number, count: number, longest = 8): SegmentedLayout {
@@ -42,4 +44,20 @@ export function segmentedLayout(width: number, fontScale: number, count: number,
   const scale = Math.min(MAX_FONT_SCALE, Math.max(1, fontScale));
   const need = longest * 14 * 0.58 * scale + 20;
   return (width - 4 * (count + 1)) / count < need ? 'stack' : 'row';
+}
+
+/** Around a segment's label: the pill's padding (2 × 8 dp) + 2 dp so a label that just fits is not cut by rounding. */
+export const SEGMENT_PAD = 18;
+/** An icon before a segment's label: 18 dp + the 6 dp gap. */
+export const SEGMENT_ICON = 24;
+
+/**
+ * Segmented control from what the labels really take (A005-B119): `needs` = each label's drawn one-line width at the
+ * current text size (+ SEGMENT_ICON with an icon). 'row' when the widest fits its equal share of `width` (less the
+ * track's 2 × 4 dp padding), else 'stack' — at 200 % too, when it really does not fit.
+ */
+export function segmentedLayoutMeasured(width: number, needs: readonly number[]): SegmentedLayout {
+  if (needs.length < 2) return 'row';
+  const share = (width - 8) / needs.length;
+  return Math.max(...needs) + SEGMENT_PAD > share ? 'stack' : 'row';
 }

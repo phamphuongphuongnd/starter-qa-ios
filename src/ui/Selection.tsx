@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { font, segmentedLayout, useTheme } from '@/theme';
+import { font, SEGMENT_ICON, segmentedLayout, segmentedLayoutMeasured, useTheme } from '@/theme';
 
 import { haptics } from './haptics';
 import { Icon, type IconName } from './icons/Icon';
@@ -18,6 +18,11 @@ export interface SegmentOption<T extends string> {
 /**
  * Segmented control ("All | Favorites", "Colored | Lines", "Yes | Not yet", A4 / Letter): sunken pill, the chosen option
  * raised. Each option is a 48 dp radio. When a label no longer fits its share of the width the options stack.
+ *
+ * "Fits" is measured, not guessed from the number of letters (A005-B119: "Photos & videos 4,984 | Files 6" stacked at
+ * 100 % on ~380 dp though the label is only ~165 dp): an invisible one-line copy of each label, in a room of its own
+ * that does not depend on the layout chosen (no measure loop), reports its width. Until it has, the letter count
+ * guesses (`segmentedLayout`). The copies are mounted again when the text size changes, so they report the new widths.
  */
 export function Segmented<T extends string>({
   options,
@@ -35,8 +40,23 @@ export function Segmented<T extends string>({
   const { colors } = useTheme();
   const { width, fontScale } = useWindowDimensions();
   const [own, setOwn] = useState<number | null>(null);
-  const longest = Math.max(...options.map((o) => o.label.length + (o.icon ? 3 : 0)));
-  const row = segmentedLayout(own ?? width - 32, fontScale, options.length, longest) === 'row';
+  const [drawn, setDrawn] = useState<readonly ({ label: string; w: number } | undefined)[]>([]);
+  const room = own ?? width - 32;
+  const measured = options.every((o, i) => drawn[i]?.label === o.label);
+  const row =
+    (measured
+      ? segmentedLayoutMeasured(
+          room,
+          options.map((o, i) => drawn[i]!.w + (o.icon ? SEGMENT_ICON : 0)),
+        )
+      : segmentedLayout(room, fontScale, options.length, Math.max(...options.map((o) => o.label.length + (o.icon ? 3 : 0))))) === 'row';
+  const onDrawn = (i: number, label: string, w: number) =>
+    setDrawn((d) => {
+      if (d[i]?.label === label && d[i]?.w === w) return d;
+      const next = d.slice();
+      next[i] = { label, w };
+      return next;
+    });
   return (
     <View
       accessibilityRole="radiogroup"
@@ -44,6 +64,16 @@ export function Segmented<T extends string>({
       onLayout={(e) => setOwn(e.nativeEvent.layout.width)}
       style={[styles.track, { backgroundColor: colors.surfaceSunken }, row && styles.trackRow, style]}
     >
+      {/* First, like SlackText's measuring copy: the drawn labels come last. */}
+      <View style={styles.measure} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <View key={fontScale} style={styles.measureRoom}>
+          {options.map((o, i) => (
+            <Txt key={o.value} accessible={false} onLayout={(e) => onDrawn(i, o.label, e.nativeEvent.layout.width)} style={font(800, 14, 18)}>
+              {o.label}
+            </Txt>
+          ))}
+        </View>
+      </View>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -180,6 +210,9 @@ const styles = StyleSheet.create({
   pillOn: { borderRadius: 20 },
   pill: { flexGrow: 1, minHeight: 40, borderRadius: 20, paddingHorizontal: 8, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   segText: { textAlign: 'center', flexShrink: 1 },
+  // The labels' measuring room: no size, clipped, invisible; inside, a room wide enough for any label on one line.
+  measure: { position: 'absolute', width: 0, height: 0, overflow: 'hidden', opacity: 0 },
+  measureRoom: { position: 'absolute', width: 4000, alignItems: 'flex-start' },
   sw: { width: 52, height: 32, borderRadius: 16, borderWidth: 2, justifyContent: 'center' },
   thumb: { width: 24, height: 24, borderRadius: 12 },
   swFrame: { minHeight: TOUCH_MIN, minWidth: 52, justifyContent: 'center' },

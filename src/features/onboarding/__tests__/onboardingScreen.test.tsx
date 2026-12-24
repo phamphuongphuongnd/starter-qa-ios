@@ -32,7 +32,7 @@ jest.mock('@/db/services/appSettings', () => {
 
 /* eslint-disable import/first -- after the mocks */
 import { act } from 'react';
-import { AccessibilityInfo, BackHandler, ScrollView } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform, ScrollView } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import { appDeps } from '@/db/app';
@@ -41,7 +41,7 @@ import { routes } from '@/routes';
 
 import { allById, allByLabel, byId, doubleTap, flat, LOOKS, render, silentButtons, tap, texts, unmount, written } from '../../settings/testing/harness';
 import { nav } from '../../settings/testing/mocks';
-import { artSize, clampPage, hasMoreBelow, pageAt, settledPage } from '../layout';
+import { artSize, clampPage, hasMoreBelow, pageAt, settledPage, SLIDE_MAX_MS } from '../layout';
 import { OnboardingScreen } from '../OnboardingScreen';
 import { ONBOARDING_PAGES, type OnboardingPage } from '../pages';
 /* eslint-enable import/first */
@@ -78,6 +78,8 @@ const pressBack = () =>
   });
 
 const scrollTo = (ScrollView.prototype as unknown as { scrollTo: jest.Mock }).scrollTo;
+/** The phone's pager: a scrollTo lands where it was sent and says so (an onScroll there), unless a test drives the events. */
+const native = { lands: true };
 const announce = AccessibilityInfo.announceForAccessibility as jest.Mock;
 
 const dots = (c: TestInstance) => byId(c, 'onboarding-dots').props.accessibilityLabel as string;
@@ -86,6 +88,7 @@ const has = (c: TestInstance, id: string) => allById(c, id).length > 0;
 const readable = (c: TestInstance) =>
   ONBOARDING_PAGES.filter((p) => byId(c, `onboarding-page-${p.key}`).props.importantForAccessibility !== 'no-hide-descendants').map((p) => p.key);
 const scroll = (c: TestInstance, x: number) => act(async () => void byId(c, 'onboarding-pager').props.onScroll({ nativeEvent: { contentOffset: { x, y: 0 } } }));
+const drag = (c: TestInstance) => act(async () => void byId(c, 'onboarding-pager').props.onScrollBeginDrag({ nativeEvent: { contentOffset: { x: 0, y: 0 } } }));
 const swipe = (c: TestInstance, x: number) => act(async () => void byId(c, 'onboarding-pager').props.onMomentumScrollEnd({ nativeEvent: { contentOffset: { x, y: 0 } } }));
 const layout = (n: TestInstance, width: number, height: number) => act(async () => void n.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width, height } } }));
 
@@ -102,7 +105,11 @@ beforeEach(() => {
     listeners.push(l);
     return { remove: () => void (listeners = listeners.filter((x) => x !== l)) };
   }) as unknown as typeof BackHandler.addEventListener);
-  scrollTo.mockClear();
+  scrollTo.mockReset();
+  native.lands = true;
+  scrollTo.mockImplementation(function (this: { props: { onScroll?: (e: unknown) => void } }, { x }: { x: number }) {
+    if (native.lands) this.props.onScroll?.({ nativeEvent: { contentOffset: { x, y: 0 } } });
+  });
   announce.mockClear();
 });
 afterEach(async () => {
@@ -164,6 +171,19 @@ describe('pages', () => {
     expect(listeners).toHaveLength(0);
   });
 
+  it('two Android Backs in one frame on page 2: page 1, no slide past it (the listener is still there for that frame)', async () => {
+    const c = await render(<OnboardingScreen />);
+    await tap(byId(c, 'onboarding-next'));
+    const back = listeners[0]!;
+    scrollTo.mockClear();
+    await act(async () => {
+      back();
+      back();
+    });
+    expect(dots(c)).toBe('Page 1 of 3');
+    expect(scrollTo.mock.calls).toEqual([[{ x: 0, animated: true }]]);
+  });
+
   it('Android Back is not taken while another screen is in front (BackHandler is global)', async () => {
     mockFocus.on = false;
     const c = await render(<OnboardingScreen />);
@@ -188,7 +208,11 @@ describe('pages', () => {
     scrollTo.mockClear();
     await act(async () => void byId(c, 'onboarding-pager').props.onContentSizeChange(1200, 500));
     expect(scrollTo).toHaveBeenCalledWith({ x: 400, animated: false });
-    expect(byId(c, 'onboarding-pager').props.contentOffset).toEqual({ x: 400, y: 0 });
+    expect(byId(c, 'onboarding-pager').props.contentOffset).toBeUndefined(); // B-OB2: only scrollTo moves it
+    // The same width reported again (a page measured itself): no move — it would cut a slide short.
+    scrollTo.mockClear();
+    await act(async () => void byId(c, 'onboarding-pager').props.onContentSizeChange(1200, 500));
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it('B-OB1: a scroll nobody swiped (TalkBack, keyboard) still moves the dots; the pager itself is not a TalkBack stop', async () => {
@@ -204,6 +228,7 @@ describe('pages', () => {
   });
 
   it('Next slides: the old page edge passed on the way does not pull the dots back; it settles on the new page', async () => {
+    native.lands = false;
     const c = await render(<OnboardingScreen />);
     await tap(byId(c, 'onboarding-next'));
     announce.mockClear();
@@ -218,12 +243,82 @@ describe('pages', () => {
   });
 
   it('a swipe during a slide wins: later scrolls count again', async () => {
+    native.lands = false;
     const c = await render(<OnboardingScreen />);
     await tap(byId(c, 'onboarding-next')); // sliding to page 2
-    await swipe(c, 0); // the finger brought it back to page 1
+    await drag(c); // a finger on the pager
+    await swipe(c, 0); // … brought it back to page 1
     expect(dots(c)).toBe('Page 1 of 3');
     await scroll(c, 720);
     expect(dots(c)).toBe('Page 3 of 3');
+  });
+
+  describe('B-OB2 (iOS, iPhone SE): one Next = one page', () => {
+    const os = Platform.OS;
+    beforeEach(() => {
+      Platform.OS = 'ios';
+      native.lands = false; // iOS's own order of events, below
+    });
+    afterEach(() => {
+      Platform.OS = os;
+    });
+    /** What iOS sends for a scrollTo slide: scrolls on the way, then a momentum end where it stopped. */
+    const slide = async (c: TestInstance, from: number, to: number) => {
+      for (const x of [from, from + (to - from) / 3, from + ((to - from) * 2) / 3, to]) await scroll(c, x);
+      await swipe(c, to);
+    };
+
+    it('Next → page 2, not 3: the pager is moved once (scrollTo), never also by a contentOffset that follows the page', async () => {
+      const c = await render(<OnboardingScreen />);
+      expect(byId(c, 'onboarding-pager').props.contentOffset).toBeUndefined();
+      await tap(byId(c, 'onboarding-next'));
+      expect(scrollTo.mock.calls).toEqual([[{ x: 360, animated: true }]]);
+      expect(byId(c, 'onboarding-pager').props.contentOffset).toBeUndefined();
+      await slide(c, 0, 360);
+      expect(dots(c)).toBe('Page 2 of 3');
+      expect(has(c, 'onboarding-next')).toBe(true); // Maestro's second Next is still there
+      await tap(byId(c, 'onboarding-next'));
+      expect(scrollTo).toHaveBeenLastCalledWith({ x: 720, animated: true });
+      await slide(c, 360, 720);
+      expect(dots(c)).toBe('Page 3 of 3');
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+    });
+
+    it('a tap while the slide is on its way is not taken; after it lands, it is', async () => {
+      const c = await render(<OnboardingScreen />);
+      await tap(byId(c, 'onboarding-next'));
+      await scroll(c, 120);
+      await tap(byId(c, 'onboarding-next')); // too early
+      expect(dots(c)).toBe('Page 2 of 3');
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      await scroll(c, 360);
+      await tap(byId(c, 'onboarding-next'));
+      expect(dots(c)).toBe('Page 3 of 3');
+    });
+
+    it('a slide cut short ends (momentum end) between pages: ignored, the page stays the one it was sent to', async () => {
+      const c = await render(<OnboardingScreen />);
+      await tap(byId(c, 'onboarding-next'));
+      await swipe(c, 200);
+      await swipe(c, 0); // an old page's end, not where it was sent
+      expect(dots(c)).toBe('Page 2 of 3');
+      await swipe(c, 360);
+      await swipe(c, 0); // landed: a swipe back counts again
+      expect(dots(c)).toBe('Page 1 of 3');
+    });
+
+    it('a slide that never reports back is given up after SLIDE_MAX_MS: Next and Back work again', async () => {
+      const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+      const c = await render(<OnboardingScreen />);
+      await tap(byId(c, 'onboarding-next'));
+      now.mockReturnValue(1_000 + SLIDE_MAX_MS - 1);
+      await tap(byId(c, 'onboarding-back'));
+      expect(dots(c)).toBe('Page 2 of 3');
+      now.mockReturnValue(1_000 + SLIDE_MAX_MS);
+      await tap(byId(c, 'onboarding-back'));
+      expect(dots(c)).toBe('Page 1 of 3');
+      expect(scrollTo).toHaveBeenLastCalledWith({ x: 0, animated: true });
+    });
   });
 
   it('text below the fold: a rule above the dots while the page in front has more to scroll (A001)', async () => {

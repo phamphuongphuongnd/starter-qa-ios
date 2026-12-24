@@ -2,7 +2,7 @@
 /* Android 12+: MainActivity clears expo's splash exit listener after onCreate, so the system removes its splash itself. */
 const { addClearListener, MARK } = require('../withSplashNoHandover');
 
-const KT = `package com.mandaglobalvn.chibisketch
+const KT = `package com.mandaglobalvn.starter
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build
