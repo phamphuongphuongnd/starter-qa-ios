@@ -3,7 +3,7 @@ import type { TextStyle } from 'react-native';
 import * as gen from './tokens.gen';
 
 /**
- * Design tokens of the Chibi Sketch mockup. Values come from `tokens.gen.ts` (generated from the design system's
+ * Design tokens of the starter (generated from A003's mockup). Values come from `tokens.gen.ts` (generated from the design system's
  * tokens.json, see assets/build/tokens.mjs); this file only types them. Screens read colours through `useTheme()`,
  * never a literal.
  */

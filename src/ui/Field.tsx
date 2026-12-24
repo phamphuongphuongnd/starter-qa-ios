@@ -5,6 +5,7 @@ import { t } from '@/i18n';
 import { font, MAX_FONT_SCALE, useTheme } from '@/theme';
 
 import { IconButton } from './Button';
+import { KeyboardDoneBar, useDoneBarId } from './doneBar';
 import { useFieldCell } from './FieldRow';
 import { haptics } from './haptics';
 import { Icon, type IconName } from './icons/Icon';
@@ -68,7 +69,7 @@ export function inputHeight(fontSize: number, fontScale: number): number {
 }
 
 /** Box of every field: ≥ 52 high, radius-sm, 1.5 px line-strong; 2 px cherry when focused, 2 px red on error. */
-function useBox(focused: boolean, error: boolean, multiline?: boolean): ViewStyle {
+export function useBox(focused: boolean, error: boolean, multiline?: boolean): ViewStyle {
   const { colors, radius } = useTheme();
   const thick = error || focused;
   return {
@@ -105,6 +106,8 @@ function useTyping() {
 }
 
 export type TextInputRef = ComponentRef<typeof TextInput>;
+/** What `useFormErrors` focuses: a text input, or a picker field (DateField / TimeField: TalkBack focus, scrolled into view). */
+export type FieldFocus = { focus: () => void };
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'editable' | 'secureTextEntry'> {
   label: string;
@@ -139,6 +142,8 @@ export function TextField({ label, help, error, icon, password, showCount, limit
   const [focused, setFocused] = useState(false);
   const [typing, setTyping] = useTyping();
   const [shown, setShown] = useState(false);
+  // iPhone number keypads have no Return key: a "Done" bar above them (doneBar.tsx).
+  const doneBar = useDoneBarId(input.keyboardType);
   const shell = useRef<ComponentRef<typeof View>>(null);
   const box = useBox(focused, !!error, multiline);
   const count = textLength(input.value ?? '');
@@ -178,6 +183,7 @@ export function TextField({ label, help, error, icon, password, showCount, limit
           accessibilityHint={error ?? help}
           accessibilityState={{ disabled: !!disabled }}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
+          inputAccessoryViewID={doneBar ?? input.inputAccessoryViewID}
           placeholderTextColor={colors.inkMuted}
           selectionColor={colors.primary}
           cursorColor={colors.primary}
@@ -198,6 +204,7 @@ export function TextField({ label, help, error, icon, password, showCount, limit
           }}
           style={[type.body, styles.input, { color: colors.ink, minHeight: inputHeight(type.body.fontSize, fontScale) }, multiline && styles.multi]}
         />
+        {doneBar ? <KeyboardDoneBar nativeID={doneBar} /> : null}
         {password ? (
           <IconButton icon={shown ? 'eyeoff' : 'eye'} iconSize={20} color={colors.inkMuted} accessibilityLabel={shown ? t('common:field.hidePassword') : t('common:field.showPassword')} onPress={() => setShown((v) => !v)} />
         ) : null}
@@ -275,8 +282,8 @@ export function SearchField({ value, onChangeText, placeholder, style, testID, o
  */
 export function useFormErrors<K extends string>() {
   const [errors, setErrors] = useState<Partial<Record<K, string | null>>>({});
-  const inputs = useRef<Partial<Record<K, TextInputRef | null>>>({});
-  const ref = useCallback((key: K) => (node: TextInputRef | null) => void (inputs.current[key] = node), []);
+  const inputs = useRef<Partial<Record<K, FieldFocus | null>>>({});
+  const ref = useCallback((key: K) => (node: FieldFocus | null) => void (inputs.current[key] = node), []);
   const clear = useCallback((key: K) => setErrors((e) => (e[key] ? { ...e, [key]: null } : e)), []);
   const check = useCallback((found: Partial<Record<K, string | null>>): boolean => {
     setErrors(found);

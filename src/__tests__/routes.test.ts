@@ -39,6 +39,7 @@ describe('routes', () => {
     backup: routes.backup() as string,
     about: routes.about() as string,
     deleteAll: routes.deleteAll() as string,
+    exportNotes: routes.exportNotes() as string,
     devRoutes: routes.devRoutes() as string,
   };
 

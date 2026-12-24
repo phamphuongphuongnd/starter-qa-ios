@@ -5,9 +5,11 @@ export { ICON_NAMES, Icon, type IconName } from './icons/Icon';
 export { Button, ButtonRow, FocusOutline, IconButton, LinkText, type ButtonProps, type ButtonVariant, type TextTone } from './Button';
 export { Chip, ChipRow, LevelDots, Tag, type TagTone } from './Chip';
 export { ColorSwatch, RadioDot, RadioRow, Segmented, Switch, SwitchTrack, type SegmentOption } from './Selection';
-export { FieldShell, SearchField, SelectField, TextField, useFocusOnOpen, useFormErrors, type TextFieldProps, type TextInputRef } from './Field';
+export { FieldShell, SearchField, SelectField, TextField, useFocusOnOpen, useFormErrors, type FieldFocus, type TextFieldProps, type TextInputRef } from './Field';
+export { DateField, TimeField, type DateFieldProps, type TimeFieldProps } from './DateField';
 export { FieldCell, FieldRow } from './FieldRow';
 export { KeyboardAvoid, KeyboardScrollView, useKeyboardAwarePadding } from './keyboardAvoid';
+export { KeyboardDoneBar, needsDoneBar, useDoneBarId } from './doneBar';
 export { OpacitySlider, Slider, type SliderProps } from './Slider';
 export {
   ConfirmDialog,

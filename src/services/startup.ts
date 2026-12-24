@@ -1,6 +1,9 @@
 /**
  * Startup jobs called by app/_layout.tsx, so the lanes never edit the root layout (pattern: A002 src/services/app.ts).
  */
+import { randomUUID } from 'expo-crypto';
+
+import { checkInstall } from '@/backup/installMarker';
 import { documentNames, expoBackupFiles } from '@/backup/native';
 import { recoverOnStart } from '@/backup/startRecovery';
 import { db } from '@/db';
@@ -17,6 +20,9 @@ import { perfMark } from '@/perf/marks';
  * the rest only runs when something was left.
  */
 export async function runStartupRecovery(beforeScreens = true): Promise<void> {
+  // Data back from Android Auto Backup (reinstall / new phone): the old install's backup key and folder go first
+  // (installMarker.ts; never throws, one setting + one small file when nothing changed).
+  if (beforeScreens) checkInstall({ db, files: expoFileStore, newId: randomUUID });
   await recoverOnStart({ db, files: expoFileStore, backupFiles: expoBackupFiles }, documentNames, beforeScreens);
 }
 

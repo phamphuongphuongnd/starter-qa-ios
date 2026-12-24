@@ -1,0 +1,29 @@
+appId: com.mandaglobalvn.starter
+name: blocks-40-lock-on
+---
+# ST-LK-15 (1/3): Settings → App lock (iOS words: Face ID / Touch ID / passcode) → on. iOS first asks "Do you want to
+# allow “Starter” to use Face ID?" (the app's own NSFaceIDUsageDescription) → OK, then the Face ID prompt — matched by
+# 40-lock-on.pre.sh. On → "Lock after" (default Immediately) shows.
+- runFlow: ../../helpers/open-app.yaml
+- tapOn:
+    id: "tab-settings"
+- scrollUntilVisible:
+    element:
+      id: "row-app-lock"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 40-lock-row
+- tapOn:
+    id: "row-app-lock"
+- runFlow:
+    when:
+      visible: ".*use Face ID.*"
+    commands:
+      - takeScreenshot: 40-faceid-permission
+      - tapOn: "OK"
+- extendedWaitUntil:
+    visible:
+      id: "row-lock-after"
+    timeout: 30000
+- assertVisible: ".*Immediately.*"
+- takeScreenshot: 40-lock-on

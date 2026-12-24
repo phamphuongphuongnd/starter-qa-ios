@@ -8,7 +8,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 
@@ -24,7 +24,9 @@ const NEW = { name: 'Habit Log', slug: 'habitlog', id: 'com.mandaglobalvn.habits
 const ARGS = ['--name', NEW.name, '--slug', NEW.slug, '--id', NEW.id, '--magic', NEW.magic];
 
 let dir = '';
-const run = (...args: string[]) => spawnSync(process.execPath, [join(dir, 'scripts', 'rename-app.mjs'), ...args], { encoding: 'utf8' });
+/** The copy lives in a temp folder, not under apps/: --from says where the starter is (only its files are renamed). */
+const run = (...args: string[]) =>
+  spawnSync(process.execPath, [join(dir, 'scripts', 'rename-app.mjs'), ...args, ...(args.includes('--from') ? [] : ['--from', ROOT])], { encoding: 'utf8' });
 const read = (rel: string) => readFileSync(join(dir, rel), 'utf8');
 const json = <T = Record<string, unknown>>(rel: string) => JSON.parse(read(rel)) as T;
 
@@ -120,8 +122,21 @@ const isText = (rel: string) => !readFileSync(join(dir, rel)).includes(0);
 
   describe('a real run', () => {
     let out: ReturnType<typeof run>;
+    const OWN = 'APP.md'; // the app's own note, written before the copy (A011: "close the starter" became "close sayso")
+    const OWN_TEXT = '# Notes\nCopied from the starter on 23/12; close the starter lane. STARTER: keep.\n';
     beforeAll(() => {
+      writeFileSync(join(dir, OWN), OWN_TEXT);
       out = run(...ARGS);
+    });
+
+    it("A011: only the starter's files are renamed — the app's own note keeps its words", () => {
+      expect(readFileSync(join(dir, OWN), 'utf8')).toBe(OWN_TEXT);
+    });
+
+    it('A011: "STARTERBACKUP" (capitals) is renamed too', () => {
+      const t = readFileSync(join(dir, 'src/backup/__tests__/iosFolder.test.ts'), 'utf8');
+      expect(t).not.toContain('STARTERBACKUP');
+      expect(t).toContain(`${NEW.slug.toUpperCase()}BACKUP`);
     });
 
     it('succeeds', () => {
@@ -185,7 +200,7 @@ const isText = (rel: string) => !readFileSync(join(dir, rel)).includes(0);
     it('leaves no starter name outside the allowed places, in names or contents', () => {
       const left: string[] = [];
       for (const f of files()) {
-        if (SELF.includes(f)) continue;
+        if (SELF.includes(f) || f === OWN) continue; // the app's own note keeps its words (checked above)
         if (OLD.test(f.replace(ALLOWED[0]!, ''))) left.push(`${f} (path)`);
         if (!isText(f)) continue;
         read(f)

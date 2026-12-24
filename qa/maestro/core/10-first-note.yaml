@@ -32,6 +32,27 @@ name: core-10-first-note
 - tapOn:
     id: "field-title"
 - inputText: "Milk and bread"
+# iPhone number keypad: no Return key, so a "Done" bar sits above it (src/ui/doneBar.tsx, TESTCASES "Bàn phím số iOS").
+# Tap Done → the keypad closes (the bar goes with it). Android's keypad has its own key: no bar there.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: "field-amount"
+      - inputText: "12.5"
+      - extendedWaitUntil:
+          visible:
+            id: "keyboard-done"
+          timeout: 5000
+      - takeScreenshot: 10-amount-done-bar
+      - tapOn:
+          id: "keyboard-done"
+      - extendedWaitUntil:
+          notVisible:
+            id: "keyboard-done"
+          timeout: 5000
+      - takeScreenshot: 10-amount-keypad-closed
 # centred: a Save left under the keyboard gets the tap on a key instead (run 51248307173: "Milk and breada")
 - scrollUntilVisible:
     element:

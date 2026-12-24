@@ -1,0 +1,19 @@
+appId: com.mandaglobalvn.starter
+name: ipad-50-keypad
+---
+# ST-KB-04: an iPad number keypad has its own hide key → no extra "Done" bar (src/ui/doneBar.tsx, IS_PAD).
+- runFlow: ../../helpers/open-app.yaml
+- tapOn:
+    id: "new-note"
+- extendedWaitUntil:
+    visible:
+      id: "field-amount"
+    timeout: 15000
+- tapOn:
+    id: "field-amount"
+- inputText: "3"
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertNotVisible:
+    id: "keyboard-done"
+- takeScreenshot: ipad-50-keypad

@@ -6,8 +6,10 @@
  *   node scripts/check-release-permissions.mjs <app-debug.apk> --debug      # debug: declared present, blocked gone (extra dev permissions allowed)
  *   node scripts/check-release-permissions.mjs --dump <aapt-output.txt>
  *   --aapt <path to aapt or aapt2> (default: $AAPT, else the newest build-tools of $ANDROID_HOME / %LOCALAPPDATA%\Android\Sdk)
+ *   --app <app.json> (default: the app's own; tests pass a copy with the notifications block off)
  *
- * The declared list lives in app.json, so this script never goes stale on its own.
+ * The declared list lives in app.json (+ POST_NOTIFICATIONS from the notifications switch, USE_BIOMETRIC / USE_FINGERPRINT
+ * from the App lock switch), so it never goes stale on its own.
  * Prints what it found; exit 0 = OK, 1 = a permission too many / missing, 2 = usage or aapt error.
  * Sample: A001 scripts/check-release-permissions.mjs (same idea, A001 keeps the list in plugins/).
  */
@@ -19,23 +21,30 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const { REMOVE } = require('../plugins/withReleasePermissions.js');
+const { effectivePermissions } = require('../plugins/withNotifications.js');
+const appLock = require('../plugins/withAppLock.js');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 const variant = args.includes('--debug') ? 'debug' : 'release';
 const dumpFile = opt('--dump');
-const apk = args.find((a, i) => !a.startsWith('--') && !['--dump', '--aapt'].includes(args[i - 1]));
+const apk = args.find((a, i) => !a.startsWith('--') && !['--dump', '--aapt', '--app'].includes(args[i - 1]));
 
 function fail(msg) {
   console.error(msg);
   process.exit(2);
 }
 
-const appJson = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
-const android = appJson.expo?.android ?? appJson.android ?? {};
-const declared = android.permissions ?? [];
-const blocked = android.blockedPermissions ?? [];
+const appJson = JSON.parse(fs.readFileSync(opt('--app') ?? path.join(root, 'app.json'), 'utf8'));
+const expo = appJson.expo ?? appJson;
+const android = expo.android ?? {};
+// The notifications block's switch (plugins/withNotifications.js) adds POST_NOTIFICATIONS to one list or the other.
+const notified = effectivePermissions(expo);
+// Then the App lock block's switch (plugins/withAppLock.js): USE_BIOMETRIC / USE_FINGERPRINT likewise.
+const lists = appLock.effectivePermissions({ ...expo, android: { ...android, permissions: notified.permissions, blockedPermissions: notified.blockedPermissions } });
+const declared = lists.permissions;
+const blocked = lists.blockedPermissions;
 
 function findAapt() {
   const given = opt('--aapt') ?? process.env.AAPT;
@@ -88,7 +97,7 @@ for (const p of blocked) if (parsed.uses.includes(p)) problems.push(`blocked per
 // plugins/withReleasePermissions.js ("Kept on purpose"), plus the receiver permission React Native generates itself.
 const KEPT = [
   'android.permission.ACCESS_NETWORK_STATE', // weekly backup: WorkManager NetworkType.CONNECTED (A010)
-  'android.permission.RECEIVE_BOOT_COMPLETED', // weekly backup survives a reboot
+  'android.permission.RECEIVE_BOOT_COMPLETED', // weekly backup survives a reboot; expo-notifications re-arms reminders
   'android.permission.WAKE_LOCK', // WorkManager
   'android.permission.VIBRATE', // haptics
 ];

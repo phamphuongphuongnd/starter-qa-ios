@@ -1,0 +1,12 @@
+appId: com.mandaglobalvn.starter
+name: blocks-10-pickers
+---
+# ST-DT-10 (light, default text) + ST-KB-01/02 on iPhone 16: date / time Sheets, then the number pad's Done bar.
+- runFlow:
+    file: ../../helpers/pickers.yaml
+    env:
+      P: blocks-pickers
+- runFlow:
+    file: ../../helpers/done-bar.yaml
+    env:
+      P: blocks

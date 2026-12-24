@@ -335,7 +335,7 @@ describe('installCrashHandler', () => {
     let handler: (e: unknown, fatal?: boolean) => void = () => {};
     installCrashHandler({ getGlobalHandler: () => jest.fn(), setGlobalHandler: (h) => void (handler = h) }, false);
     handler('a string with user data', true);
-    expect(log.mock.calls[0]![0]).toBe('Chibi Sketch: unexpected error (details not logged)');
+    expect(log.mock.calls[0]![0]).toBe('Starter: unexpected error (details not logged)');
     expect(isCrashed()).toBe(true);
     clearCrash();
   });

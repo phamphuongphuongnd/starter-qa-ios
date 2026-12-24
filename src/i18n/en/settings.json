@@ -102,5 +102,35 @@
     "notes": "Notes",
     "photos": "Photos added to notes",
     "photosKept": "Backup files you saved elsewhere are not deleted."
+  },
+  "lock": {
+    "group": "Security",
+    "row": "App lock",
+    "rowHintAndroid": "Ask for your fingerprint, face or phone PIN to open Starter",
+    "rowHintIos": "Ask for Face ID, Touch ID or your passcode to open Starter",
+    "noScreenLock": "Set a screen lock (PIN, pattern or password) on your phone first.",
+    "turnedOn": "App lock is on",
+    "promptOn": "Turn on App lock",
+    "promptOff": "Turn off App lock",
+    "afterTitle": "Lock after",
+    "after": {
+      "immediately": "Immediately",
+      "1min": "After 1 minute",
+      "5min": "After 5 minutes"
+    },
+    "title": "Starter is locked",
+    "prompt": "Unlock Starter",
+    "unlock": "Unlock",
+    "hint": {
+      "fingerprint": "Use your fingerprint or phone PIN to unlock.",
+      "face": "Use your face or phone PIN to unlock.",
+      "biometric": "Use your fingerprint, face or phone PIN to unlock.",
+      "pin": "Use your phone PIN, pattern or password to unlock.",
+      "faceId": "Use Face ID or your passcode to unlock.",
+      "touchId": "Use Touch ID or your passcode to unlock.",
+      "passcode": "Use your passcode to unlock."
+    },
+    "lockout": "Too many tries. Wait a moment, then try again.",
+    "failed": "Couldn't check that. Try again."
   }
 }

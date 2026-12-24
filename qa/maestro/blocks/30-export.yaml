@@ -1,0 +1,65 @@
+appId: com.mandaglobalvn.starter
+name: blocks-30-export
+---
+# ST-EX-13 (iPhone): Settings → Export notes → CSV → Share, then PDF → Share: the share sheet opens with the file (its
+# name is checked by check.sh on the cached copy: Starter-notes-YYYY-MM-DD-HHmm.pdf, never ".pdf.pdf"). The PDF is
+# exported last so it is the one left in the cache (check.sh renders its page 1 for the margins, ST-EX-15).
+- runFlow: ../../helpers/open-app.yaml
+- tapOn:
+    id: "tab-settings"
+- scrollUntilVisible:
+    element:
+      id: "row-export"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "row-export"
+- extendedWaitUntil:
+    visible:
+      id: "export-share"
+    timeout: 15000
+- takeScreenshot: 30-export
+- tapOn:
+    id: "kind-csv"
+- tapOn:
+    id: "export-share"
+- extendedWaitUntil:
+    visible: "Save to Files"
+    timeout: 120000
+- takeScreenshot: 30-csv-share-sheet
+- tapOn:
+    text: "Close"
+    optional: true
+- runFlow:
+    when:
+      visible: "Save to Files"
+    commands:
+      - swipe:
+          direction: DOWN
+- extendedWaitUntil:
+    visible:
+      id: "export-share"
+    timeout: 30000
+- tapOn:
+    id: "kind-pdf"
+- takeScreenshot: 30-export-pdf
+- tapOn:
+    id: "export-share"
+- extendedWaitUntil:
+    visible: "Save to Files"
+    timeout: 120000
+- takeScreenshot: 30-pdf-share-sheet
+- tapOn:
+    text: "Close"
+    optional: true
+- runFlow:
+    when:
+      visible: "Save to Files"
+    commands:
+      - swipe:
+          direction: DOWN
+- extendedWaitUntil:
+    visible:
+      id: "export-share"
+    timeout: 30000
+- takeScreenshot: 30-after-share

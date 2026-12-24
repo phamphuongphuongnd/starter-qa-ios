@@ -81,7 +81,7 @@ function expoDb(opts: { caches?: boolean; async?: 'own' | 'inner' | 'runOnly'; h
   return { db, base, prepared, asyncCalls, resets: () => resets };
 }
 
-const NOTE = { title: 'T', body: '', amountCents: null, date: '2026-12-01', photoPath: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' };
+const NOTE = { title: 'T', body: '', amountCents: null, date: '2026-12-01', photoPath: null, remindAt: null, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' };
 
 // ------------------------------------------------------------------------------------------------ raw.ts: connection
 
@@ -405,6 +405,14 @@ describe('repos/data replaceAllDataJson — branches of the SQLite restore', () 
     const db = makeTestDb();
     await expect(replaceAllDataJson(db, JSON.stringify({ notes: [row({ photoPath: 'photos/../../x' })], settings: [] }), keep)).rejects.toThrow('1 invalid notes rows');
     expect(countNotes(db)).toBe(0);
+  });
+
+  it('notifications block: a crafted reminder (not YYYY-MM-DDTHH:mm) is counted bad → rollback; a real one restores', async () => {
+    const db = makeTestDb();
+    await expect(replaceAllDataJson(db, JSON.stringify({ notes: [row({ remindAt: 'tomorrow' })], settings: [] }), keep)).rejects.toThrow('1 invalid notes rows');
+    expect(countNotes(db)).toBe(0);
+    await replaceAllDataJson(db, JSON.stringify({ notes: [row({ remindAt: '2026-12-24T09:30' })], settings: [] }), keep);
+    expect(countNotes(db)).toBe(1);
   });
 });
 

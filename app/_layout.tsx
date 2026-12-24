@@ -12,6 +12,9 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ensureMigrated } from '@/db';
+import { dbFailureKind } from '@/db/openFailure';
+import { expoFileStore } from '@/db/services/native/expoFiles';
+import { LockGate } from '@/lock/LockGate';
 import { RootStack } from '@/navigation/RootStack';
 import { noteTouch } from '@/navigation/tabPreload';
 import { perfMark } from '@/perf/marks';
@@ -40,7 +43,7 @@ export const unstable_settings = { anchor: '(tabs)' };
  * first-open gate (S-01), startup housekeeping after the first screen (2C).
  */
 export default function RootLayout() {
-  const [dbState, setDbState] = useState<'opening' | 'ready' | 'failed'>('opening');
+  const [dbState, setDbState] = useState<'opening' | 'ready' | 'failed' | 'full'>('opening');
   const [attempt, setAttempt] = useState(0);
   // After an error escaped a handler: the crash screen; Reload re-mounts every screen (fresh reads from SQLite).
   const crashed = useCrashed();
@@ -58,7 +61,8 @@ export default function RootLayout() {
         perfMark('recovered');
         setDbState('ready');
       },
-      () => setDbState('failed'),
+      // B-21: a phone too full to open the database gets its own message (free up space, nothing is lost).
+      (e: unknown) => setDbState(dbFailureKind(e, expoFileStore.freeBytes)),
     );
   }, [attempt]);
 
@@ -85,15 +89,18 @@ export default function RootLayout() {
               clearCrash();
             }}
           />
-        ) : dbState === 'failed' ? (
+        ) : dbState === 'failed' || dbState === 'full' ? (
           <DatabaseError
+            full={dbState === 'full'}
             onRetry={() => {
               setDbState('opening');
               setAttempt((n) => n + 1);
             }}
           />
         ) : (
-          <RootStack key={mount} />
+          <LockGate>
+            <RootStack key={mount} />
+          </LockGate>
         )}
         </AppRoot>
       </SafeAreaProvider>
@@ -111,6 +118,8 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 }
 
 /** The database could not be opened / migrated (disk full, corrupt file, wrong bundle): nothing else can work. */
-function DatabaseError({ onRetry }: { onRetry: () => void }) {
-  return <MessageScreen title={t('common:dbError.title')} body={t('common:dbError.body')} actionLabel={t('common:dbError.retry')} onAction={onRetry} />;
+function DatabaseError({ full, onRetry }: { full: boolean; onRetry: () => void }) {
+  const title = full ? t('common:dbFull.title') : t('common:dbError.title');
+  const body = full ? t('common:dbFull.body') : t('common:dbError.body');
+  return <MessageScreen title={title} body={body} actionLabel={t('common:dbError.retry')} onAction={onRetry} />;
 }

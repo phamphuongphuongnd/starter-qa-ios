@@ -155,7 +155,7 @@ export function RadioRow({ label, detail, selected, onPress, leading, testID }: 
   );
 }
 
-/** Colour disc (overlay line colour, Chibi maker hair colour…). `selected` = cherry ring. Pressable when `onPress`: a 48 dp radio. */
+/** Colour disc (a label colour, a line colour…). `selected` = cherry ring. Pressable when `onPress`: a 48 dp radio. */
 export function ColorSwatch({ color, size = 32, selected, onPress, accessibilityLabel }: { color: string; size?: number; selected?: boolean; onPress?: () => void; accessibilityLabel?: string }) {
   const { colors } = useTheme();
   const disc = (

@@ -1,0 +1,34 @@
+appId: com.mandaglobalvn.starter
+name: blocks-42-unlock
+---
+# ST-LK-15 (3/3): a matching face (42-unlock.pre.sh) → the app opens on Home. When the first prompt already gave up,
+# "Unlock" asks again. Then off again (asks Face ID before turning off) so later flows / lanes start unlocked.
+- runFlow:
+    when:
+      visible:
+        id: "lock-unlock"
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - tapOn:
+          id: "lock-unlock"
+          optional: true
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 30000
+- takeScreenshot: 42-unlocked
+- tapOn:
+    id: "tab-settings"
+- scrollUntilVisible:
+    element:
+      id: "row-app-lock"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "row-app-lock"
+- extendedWaitUntil:
+    notVisible:
+      id: "row-lock-after"
+    timeout: 30000
+- takeScreenshot: 42-lock-off

@@ -16,6 +16,10 @@ name: QA iOS
 # redirect home (src/__tests__/devRoutesGate.test.ts).
 # Lane `core` (qa/maestro/core): first open "Get started" → Home → "New note" (required title, save) → Settings →
 # Backup & restore (sheet "Back up now"; a real backup through the share sheet is a soft flow). STARTER: the app's own lanes.
+# Lane `blocks` (qa/maestro/blocks): the optional blocks — date / time Sheets + the number pad's Done bar, a reminder
+# (notification permission asked at Save), Export PDF / CSV through the share sheet (check.sh: file name + PDF page 1),
+# App lock with a simulated Face ID (faceid.sh: enrolled + matches from the flows' .pre.sh). look / small / ipad add the
+# Sheets in dark / largest text, the iPad Export popover and the iPad keypad (no Done bar).
 # Manual only: never runs on dev / main pushes.
 # A failed flow runs once more on its own (qa/run-lane.sh): passing then = ⚠ "retry passed" in summary.txt, not red.
 # Re-run only what failed — manual run (workflow_dispatch) with inputs `lanes` (e.g. 3c,3d) and `flows` (globs on the

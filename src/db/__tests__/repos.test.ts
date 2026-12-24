@@ -19,7 +19,7 @@ describe('schema after the migrations', () => {
     const db = makeTestDb();
     expect([...REQUIRED_TABLES].sort()).toEqual([...TABLE_NAMES].sort());
     const cols = (t: string) => rawRows<{ name: string }>(db, `pragma table_info("${t}")`).map((r) => r.name);
-    expect(cols('notes')).toEqual('id title body amount_cents date photo_path created_at updated_at'.split(' '));
+    expect(cols('notes')).toEqual('id title body amount_cents date photo_path created_at updated_at remind_at'.split(' '));
     expect(cols('settings')).toEqual(['key', 'value']);
     expect(() => assertSchema({ getAllSync: <T,>(s: string) => rawRows(db, s) as T[] } as never)).not.toThrow();
   });

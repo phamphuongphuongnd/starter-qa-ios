@@ -64,7 +64,7 @@ export function installCrashHandler(
   utils.setGlobalHandler((error, isFatal) => {
     if (dev || !isFatal) original(error, isFatal);
     else {
-      console.error(`Chibi Sketch: unexpected ${error instanceof Error ? error.name : 'error'} (details not logged)`);
+      console.error(`Starter: unexpected ${error instanceof Error ? error.name : 'error'} (details not logged)`);
       reportCrash();
     }
   });

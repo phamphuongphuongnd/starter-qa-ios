@@ -17,6 +17,8 @@ export const DEVICE_KEYS = {
   autoBackupFailedAt: 'device.autoBackupFailedAt',
   /** Shown name of the picked backup folder ("Starter" in Google Drive). */
   backupFolderLabel: 'device.backupFolderLabel',
+  /** This install's random id, also in the file `install-id` (installMarker.ts: told apart from an Auto Backup restore). */
+  installId: 'device.installId',
 } as const;
 export type DeviceKey = (typeof DEVICE_KEYS)[keyof typeof DEVICE_KEYS];
 

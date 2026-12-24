@@ -5,15 +5,15 @@ name: open-app
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "get-started|tab-index"
+      id: "onboarding-skip|tab-index"
     timeout: 60000
 - runFlow:
     when:
       visible:
-        id: "get-started"
+        id: "onboarding-skip"
     commands:
       - tapOn:
-          id: "get-started"
+          id: "onboarding-skip"
 - extendedWaitUntil:
     visible:
       id: "tab-index"

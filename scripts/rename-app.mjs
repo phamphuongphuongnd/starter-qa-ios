@@ -14,6 +14,8 @@
  *   --pascal code name for native modules / classes (StarterCrypto → <Pascal>Crypto); default: the name without
  *            spaces and accents ("Habit Log" → HabitLog)
  *   --root   folder of the app (default: the folder above scripts/)
+ *   --from   the starter it was copied from (default: <root>/../../playbook/starter): ONLY files that exist there are
+ *            renamed — the app's own notes and modules keep their words. Not found → every file, with a warning.
  *
  * How: a fixed list of text rules (RULES below, applied in order to every text file and to file / folder paths), all
  * planned in memory first; every .json must still parse, else nothing is written. Kept on purpose: the "STARTER:"
@@ -43,13 +45,13 @@ const JAVA_KEYWORDS = new Set(['abstract', 'boolean', 'break', 'byte', 'case', '
 
 const usage = (why) => {
   console.error(`rename-app: ${why}`);
-  console.error('usage: node scripts/rename-app.mjs --name "Habit Log" --slug habitlog --id com.mandaglobalvn.habitlog --magic HABBAK [--pascal HabitLog] [--dry-run] [--root <dir>]');
+  console.error('usage: node scripts/rename-app.mjs --name "Habit Log" --slug habitlog --id com.mandaglobalvn.habitlog --magic HABBAK [--pascal HabitLog] [--dry-run] [--root <dir>] [--from <starter dir>]');
   process.exit(2);
 };
 
 function parseArgs(argv) {
   const o = { dryRun: false };
-  const takes = { '--name': 'name', '--slug': 'slug', '--id': 'id', '--magic': 'magic', '--pascal': 'pascal', '--root': 'root' };
+  const takes = { '--name': 'name', '--slug': 'slug', '--id': 'id', '--magic': 'magic', '--pascal': 'pascal', '--root': 'root', '--from': 'from' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') o.dryRun = true;
@@ -100,6 +102,8 @@ export function makeRules({ name, slug, id, magic, pascal }) {
     { find: /com\/mandaglobalvn\/starter/g, to: idPath, what: 'Kotlin package folder' },
     { find: /STRBAK/g, to: magic, what: 'backup magic', path: false },
     { find: /STARTER_(?=[A-Z])/g, to: `${slug.toUpperCase()}_`, what: 'signing env variables', path: false },
+    // "STARTERBACKUP" (the extension in capitals, a test of case-blind matching) — missed before (A011 report).
+    { find: /STARTER(?=[A-Z0-9])/g, to: slug.toUpperCase(), what: 'upper-case words', path: false },
     { find: /Starter-backup/g, to: `${code}-backup`, what: 'backup file name' },
     { find: /Starter(?=[A-Z0-9])/g, to: code, what: 'native module / class names' },
     { find: /Starter/g, to: name, what: 'shown name', pathTo: code },
@@ -176,8 +180,11 @@ export function plan(root, opts) {
   const rules = makeRules(opts);
   const changes = []; // { from, to, count, text? }
   const problems = [];
+  // Only the files that came from the starter (`opts.only`): an app's own files written before the copy — its APP.md,
+  // CHECKLIST, its own modules — keep their words ("starter" in a note about the starter is not the app's name; A011).
+  const only = opts.only ?? null;
   for (const rel of listFiles(root)) {
-    if (SELF.has(rel)) continue;
+    if (SELF.has(rel) || (only && !only.has(rel))) continue;
     const to = applyRules(rel, rules, true).text;
     let text;
     let count = 0;
@@ -231,7 +238,13 @@ function main() {
   const root = path.resolve(opts.root ?? path.join(HERE, '..'));
   if (!fs.existsSync(path.join(root, 'app.json')) || !fs.existsSync(path.join(root, 'package.json'))) usage(`no app.json / package.json in ${root}`);
 
-  const { changes, problems } = plan(root, opts);
+  // The starter the app was copied from (default: playbook/starter beside apps/): only its files are renamed.
+  const from = path.resolve(opts.from ?? path.join(root, '..', '..', 'playbook', 'starter'));
+  let only = null;
+  if (path.resolve(from) === root) usage('--from is the folder being renamed: run it in the copied app, not in the starter');
+  else if (fs.existsSync(path.join(from, 'app.json'))) only = new Set(listFiles(from));
+  else console.warn(`rename-app: starter not found at ${from} (--from): EVERY file of ${root} is renamed — check the app's own notes after`);
+  const { changes, problems } = plan(root, { ...opts, only });
   if (problems.length) {
     console.error(`rename-app: nothing written:\n  ${problems.join('\n  ')}`);
     process.exit(1);

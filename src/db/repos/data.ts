@@ -199,7 +199,8 @@ const safePath = (col: string, root: string) => `(${col} glob '${root}/?*' and $
  */
 const ROW_RULES: readonly [TableName, string][] = [
   ['notes', `typeof("title") = 'text' and typeof("body") = 'text' and "date" ${DAY} and ("amount_cents" is null or typeof("amount_cents") = 'integer')
-     and ("photo_path" is null or ${safePath('"photo_path"', 'photos')})`],
+     and ("photo_path" is null or ${safePath('"photo_path"', 'photos')})
+     and ("remind_at" is null or "remind_at" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]')`],
 ];
 
 /** A restored row the app can't trust (a path outside its folders, an unknown value) → throws, the restore rolls back. */

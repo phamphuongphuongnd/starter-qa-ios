@@ -47,6 +47,7 @@ jest.mock('@/db/services/notes', () => {
 });
 
 /* eslint-disable import/first -- after the mocks */
+import { act } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 import { appDeps } from '@/db/app';
@@ -54,6 +55,8 @@ import { getNote, insertNote, listNotes } from '@/db/repos/notes';
 import { updateSettings } from '@/db/repos/settings';
 import type { FakeFiles } from '@/db/services/testing/fakes';
 import { addDays, localDate } from '@/domain/dates';
+import { dayLabel } from '@/i18n/dates';
+import { dateToDay } from '@/ui/pickerValues';
 
 import { allByLabel, allById, byId, byLabel, doubleTap, flat, render, settle, silentButtons, tap, texts, type as typeInto, unmount, written } from '../../settings/testing/harness';
 import { nav } from '../../settings/testing/mocks';
@@ -82,6 +85,9 @@ const today = () => localDate(new Date());
 const focusMock = jest.requireActual<{ default: { focus: jest.Mock } }>('@react-native/jest-preset/jest/MockNativeMethods').default.focus;
 const lastFocused = () => (focusMock.mock.contexts.at(-1) as { props?: { testID?: string } } | undefined)?.props?.testID;
 const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+/** Where the last TalkBack focus went (a picker field has no keyboard focus: `form.check` moves TalkBack to it). */
+const a11yEvent = jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent');
+const a11yFocused = () => (a11yEvent.mock.calls.at(-1)?.[0] as { props?: { testID?: string } } | undefined)?.props?.testID;
 const pictures = (c: Container) => c.queryAll((n) => n.type === 'ExpoImage').map((n) => (n.props.source as { uri: string }).uri);
 const saveButton = (c: Container) => byLabel(c, 'Save');
 
@@ -96,8 +102,18 @@ const addNote = (n: Partial<{ title: string; body: string; amountCents: number |
 };
 
 async function fill(c: Container, v: Partial<Record<'title' | 'amount' | 'date' | 'body', string>>) {
-  for (const [k, text] of Object.entries(v)) await typeInto(byId(c, `field-${k}`), text);
+  for (const [k, text] of Object.entries(v)) await (k === 'date' ? pickDate(c, text) : typeInto(byId(c, `field-${k}`), text));
 }
+/** The date field's picker (the iOS sheet in Jest): open, turn to `day`, Done. The real calendar offers nothing after `max`; this one does. */
+async function pickDate(c: Container, day: string) {
+  await tap(byId(c, 'field-date'));
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  await act(async () => byId(c, 'picker-native').props.onChange({ type: 'set' }, new Date(y, m - 1, d, 12)));
+  await tap(byId(c, 'picker-done'));
+  await settle(250);
+}
+/** What the date field says ("Date, Dec 14, 2026" → "Dec 14, 2026"). */
+const dateShown = (c: Container) => String(byId(c, 'field-date').props.accessibilityLabel).replace(/^Date, /, '');
 /** Save, then let the save (file copies with their small delay) finish. */
 async function save(c: Container) {
   await tap(byId(c, 'save'));
@@ -117,6 +133,7 @@ beforeEach(() => {
   mockBuzz.mockClear();
   announce.mockClear();
   focusMock.mockClear();
+  a11yEvent.mockClear();
 });
 afterEach(unmount);
 
@@ -138,19 +155,19 @@ describe('new note — required fields (Save is never disabled)', () => {
 
   it('typing in a field with an error clears that error only', async () => {
     const c = await render(<NoteEditScreen id={null} />);
-    await fill(c, { amount: '.', date: '2026-02-30' });
+    await fill(c, { amount: '.' });
     await save(c);
-    expect(texts(c)).toEqual(expect.arrayContaining(['Enter a title', 'Enter an amount like 12.50', 'Enter a date like 2026-12-21']));
+    expect(texts(c)).toEqual(expect.arrayContaining(['Enter a title', 'Enter an amount like 12.50']));
     await fill(c, { title: 'L' });
     expect(texts(c)).not.toContain('Enter a title');
-    expect(texts(c)).toEqual(expect.arrayContaining(['Enter an amount like 12.50', 'Enter a date like 2026-12-21']));
+    expect(texts(c)).toEqual(expect.arrayContaining(['Enter an amount like 12.50']));
   });
 
   it('several errors: every one under its field; the focus goes to the first in form order', async () => {
     const c = await render(<NoteEditScreen id={null} />);
-    await fill(c, { title: 'Ok', amount: '100000000', date: 'tomorrow' });
+    await fill(c, { title: 'Ok', amount: '100000000', date: addDays(today(), 1) });
     await save(c);
-    expect(texts(c)).toEqual(expect.arrayContaining(['That amount is too large', 'Enter a date like 2026-12-21']));
+    expect(texts(c)).toEqual(expect.arrayContaining(['That amount is too large', "The date can't be after today"]));
     expect(lastFocused()).toBe('field-amount');
     expect(announce).toHaveBeenLastCalledWith('That amount is too large');
   });
@@ -177,16 +194,42 @@ describe('new note — required fields (Save is never disabled)', () => {
     expect(listNotes(appDeps.db).map((n) => n.amountCents).sort((x, y) => x! - y!)).toEqual([1250, 123400]);
   });
 
-  it('a date after today is refused; today is fine', async () => {
+  it('the date is chosen in the system picker: starts on today, offers nothing after today; a later day is still refused', async () => {
     const c = await render(<NoteEditScreen id={null} />);
-    expect(byId(c, 'field-date').props.value).toBe(today());
+    expect(dateShown(c)).toBe(dayLabel(today()));
+    await tap(byId(c, 'field-date'));
+    const picker = byId(c, 'picker-native');
+    expect(dateToDay(picker.props.value)).toBe(today());
+    expect(dateToDay(picker.props.maximumDate)).toBe(today());
+    expect(picker.props.minimumDate).toBeUndefined();
+    await tap(byId(c, 'picker-cancel'));
+    await settle(250);
     await fill(c, { title: 'Ahead', date: addDays(today(), 1) });
     await save(c);
     expect(texts(c)).toContain("The date can't be after today");
-    expect(lastFocused()).toBe('field-date');
-    await fill(c, { date: today() });
+    expect(a11yFocused()).toBe('field-date');
+    await fill(c, { date: addDays(today(), -3) });
+    expect(texts(c)).not.toContain("The date can't be after today");
     await save(c);
-    expect(listNotes(appDeps.db).map((n) => n.date)).toEqual([today()]);
+    expect(listNotes(appDeps.db).map((n) => n.date)).toEqual([addDays(today(), -3)]);
+  });
+
+  it('Cancel in the picker keeps the day; a stored day that is not a real one says so on Save and the picker opens on today', async () => {
+    const id = addNote({ date: '2026-02-30' });
+    const c = await render(<NoteEditScreen id={id} />);
+    expect(dateShown(c)).toBe('2026-02-30');
+    await save(c);
+    expect(texts(c)).toContain('Choose a date');
+    await tap(byId(c, 'field-date'));
+    expect(dateToDay(byId(c, 'picker-native').props.value)).toBe(today());
+    await tap(byId(c, 'picker-cancel'));
+    await settle(250);
+    expect(allById(c, 'picker-native')).toHaveLength(0);
+    expect(dateShown(c)).toBe('2026-02-30');
+    await fill(c, { date: '2026-12-01' });
+    expect(texts(c)).not.toContain('Choose a date');
+    await save(c);
+    expect(getNote(appDeps.db, id)!.date).toBe('2026-12-01');
   });
 
   it('too long: the counter shows the REAL limit from near it (BB-05: said "81 / 100"); 81 / 2001 characters are refused', async () => {
@@ -340,7 +383,8 @@ describe('edit a note', () => {
     const id = addNote({ title: 'Lunch', amountCents: 1250, date: '2026-12-14', body: 'With Mai' });
     const c = await render(<NoteEditScreen id={id} />);
     expect(nav.options.title).toBe('Edit note');
-    expect(['title', 'amount', 'date', 'body'].map((f) => byId(c, `field-${f}`).props.value)).toEqual(['Lunch', '12.50', '2026-12-14', 'With Mai']);
+    expect(['title', 'amount', 'body'].map((f) => byId(c, `field-${f}`).props.value)).toEqual(['Lunch', '12.50', 'With Mai']);
+    expect(dateShown(c)).toBe('Dec 14, 2026');
     await fill(c, { title: 'Dinner', amount: '' });
     await save(c);
     expect(listNotes(appDeps.db)).toHaveLength(1);

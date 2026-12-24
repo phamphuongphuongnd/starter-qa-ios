@@ -20,4 +20,19 @@ describe('withReleasePermissions', () => {
     expect(REMOVE).not.toContain('android.permission.ACCESS_NETWORK_STATE');
     expect(releaseManifest()).not.toContain('ACCESS_NETWORK_STATE');
   });
+
+  it('removes the launcher-badge permissions expo-notifications brings in (ShortcutBadger) — never POST_NOTIFICATIONS itself', () => {
+    for (const p of ['android.permission.READ_APP_BADGE', 'com.sec.android.provider.badge.permission.READ', 'me.everything.badger.permission.BADGE_COUNT_WRITE']) {
+      expect(REMOVE).toContain(p);
+    }
+    expect(REMOVE).not.toContain('android.permission.POST_NOTIFICATIONS');
+    expect(REMOVE).not.toContain('android.permission.RECEIVE_BOOT_COMPLETED');
+  });
+
+  it('never removes the App lock permissions (the unlock prompt needs them in the release app)', () => {
+    for (const p of ['android.permission.USE_BIOMETRIC', 'android.permission.USE_FINGERPRINT']) {
+      expect(REMOVE).not.toContain(p);
+      expect(releaseManifest()).not.toContain(p);
+    }
+  });
 });

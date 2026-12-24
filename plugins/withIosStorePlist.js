@@ -1,7 +1,7 @@
 /**
  * iOS store Info.plist cleanup (Step 6, "Dọn cấu hình iOS"). Reused from A001-metalfind.
  *
- * Chibi Sketch is offline (product.md §6: no server, no account, no ads), so the Info.plist must not carry the
+ * Starter is offline (product.md §6: no server, no account, no ads), so the Info.plist must not carry the
  * development leftovers Expo's prebuild adds for Metro / the dev client:
  * - NSAppTransportSecurity: Expo's template sets NSAllowsArbitraryLoads=true (+ a localhost exception). App Review asks for
  *   a justification when arbitrary loads are on → switched off, no exception domains.
@@ -18,7 +18,7 @@
  *   so the Android side stays untouched. This plugin is registered first, so its mod runs last.
  *
  * Nothing here changes what the app does: the release / simulator-QA builds run without Metro. The one thing it breaks is
- * running a Metro dev client on an iPhone (cleartext http to the dev machine) — Chibi Sketch has no iOS dev-client flow
+ * running a Metro dev client on an iPhone (cleartext http to the dev machine) — Starter has no iOS dev-client flow
  * (no Mac); if one is ever needed, build it without this plugin.
  * iOS only (withInfoPlist): Android is untouched.
  */

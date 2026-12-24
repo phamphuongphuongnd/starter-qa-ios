@@ -131,10 +131,12 @@ describe('resolved iOS Info.plist (all config plugins applied)', () => {
     plist = JSON.parse(out).ios.infoPlist;
   }, 120000);
 
-  it('has exactly the two "not used" purpose strings', () => {
+  it('has exactly the two "not used" purpose strings, and Face ID for App lock (plugins/withAppLock.js)', () => {
     const usage = Object.keys(plist).filter((k) => /UsageDescription$/.test(k));
-    expect(usage.sort()).toEqual(['NSCameraUsageDescription', 'NSPhotoLibraryUsageDescription']);
-    for (const k of usage) expect(plist[k].trim().length).toBeGreaterThan(30);
+    expect(usage.sort()).toEqual(['NSCameraUsageDescription', 'NSFaceIDUsageDescription', 'NSPhotoLibraryUsageDescription']);
+    for (const k of usage) expect(plist[k].trim().length).toBeGreaterThan(25);
+    // Never expo-local-authentication's default ("Allow $(PRODUCT_NAME) to use Face ID").
+    expect(plist.NSFaceIDUsageDescription).toBe(require('../withAppLock').FACE_ID_PURPOSE);
   });
 
   it('has no location, tracking, contacts or local-network keys', () => {

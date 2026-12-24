@@ -58,7 +58,7 @@
         "backgroundColor": "#BE5ECD"
       },
       "predictiveBackGestureEnabled": false,
-      "allowBackup": false,
+      "allowBackup": true,
       "permissions": [],
       "blockedPermissions": [
         "android.permission.CAMERA",
@@ -79,11 +79,8 @@
         "android.permission.WRITE_CONTACTS",
         "android.permission.GET_ACCOUNTS",
         "android.permission.READ_PHONE_STATE",
-        "android.permission.POST_NOTIFICATIONS",
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.USE_EXACT_ALARM",
-        "android.permission.USE_BIOMETRIC",
-        "android.permission.USE_FINGERPRINT",
         "com.android.vending.BILLING"
       ]
     },
@@ -111,8 +108,25 @@
           "microphonePermission": false
         }
       ],
+      [
+        "./plugins/withNotifications",
+        {
+          "enabled": true,
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#BE5ECD"
+        }
+      ],
+      [
+        "./plugins/withAppLock",
+        {
+          "enabled": true,
+          "blockScreenshots": false
+        }
+      ],
       "./plugins/withReleasePermissions",
       "./plugins/withProguardRules",
+      "./plugins/withBackupRules",
+      "./plugins/withWorkManagerSafeInit",
       [
         "expo-splash-screen",
         {
@@ -163,7 +177,9 @@
         {
           "enforceContrast": false
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker",
+      "./plugins/withDialogAccent"
     ],
     "experiments": {
       "typedRoutes": true,

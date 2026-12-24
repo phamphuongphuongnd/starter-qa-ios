@@ -37,6 +37,8 @@ export const routes = {
   backup: () => '/settings/backup' as Href,
   about: () => '/settings/about' as Href,
   deleteAll: () => '/settings/delete-all' as Href,
+  /** PDF / CSV export block (src/export). */
+  exportNotes: () => '/settings/export' as Href,
 
   // ── Development builds only ───────────────────────────────────────────
   /** Every route above with sample params (dev / QA). */

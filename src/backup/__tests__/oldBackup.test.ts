@@ -47,6 +47,8 @@ describe('restore of a backup made by an older app', () => {
       },
       data: bytes(JSON.stringify(OLD_DATA)),
       openFile: (p) => memSource(files[p]!),
+      // Written by the first schema (before 0001_note_reminder).
+      as: { schema: 1 },
     });
     const file = out.store.get(o.uri)!;
     const deps = makeTestDeps({ now: '2027-01-08T10:00:00' });
@@ -54,8 +56,9 @@ describe('restore of a backup made by an older app', () => {
     await restoreBackup({ db: deps.db, files: io, rng: testRng, now: () => deps.clock.now() }, await openBackup({ db: deps.db, files: io }, memSource(file), null));
 
     expect(listNotes(deps.db)).toHaveLength(2);
-    expect(getNote(deps.db, 4)).toMatchObject({ body: '', amountCents: null, photoPath: 'photos/n-old.jpg' });
-    expect(getNote(deps.db, 6)).toMatchObject({ body: '', amountCents: null, photoPath: null });
+    // remindAt: 0001_note_reminder (notifications block) — no reminder.
+    expect(getNote(deps.db, 4)).toMatchObject({ body: '', amountCents: null, photoPath: 'photos/n-old.jpg', remindAt: null });
+    expect(getNote(deps.db, 6)).toMatchObject({ body: '', amountCents: null, photoPath: null, remindAt: null });
     expect(getSettings(deps.db).themeMode).toBe('dark');
     expect(deps.files.exists('photos/n-old.jpg')).toBe(true);
     expect(getSettings(deps.db).lastBackupAt).toBe('2026-12-22T10:00:00.000+07:00');

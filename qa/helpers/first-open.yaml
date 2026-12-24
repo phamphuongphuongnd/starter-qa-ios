@@ -1,13 +1,18 @@
 appId: com.mandaglobalvn.starter
 name: first-open
 ---
-# A fresh install: the first-open screen (testID onboarding), "Get started", Home with its tab selected.
+# A fresh install: the onboarding pages (testID onboarding) — Next, Next, "Get started" — then Home with its tab selected.
+# STARTER: an app with more or fewer pages taps Next (pages - 1) times.
 - launchApp:
     clearState: true
 - extendedWaitUntil:
     visible:
-      id: "get-started"
+      id: "onboarding-next"
     timeout: 60000
+- tapOn:
+    id: "onboarding-next"
+- tapOn:
+    id: "onboarding-next"
 - tapOn:
     id: "get-started"
 - extendedWaitUntil:

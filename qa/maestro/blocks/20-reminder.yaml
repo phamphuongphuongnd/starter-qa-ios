@@ -1,0 +1,85 @@
+appId: com.mandaglobalvn.starter
+name: blocks-20-reminder
+---
+# Notifications block on iOS (TESTCASES 6b): no permission question at start (ST-N01: Settings says "Off"); a note
+# with "Remind me" on asks for the permission exactly at Save (ST-N02) → Allow → saved; Settings › Notifications "On".
+# Delivery at the set time (and boot / reschedule) is checked on the Android emulator: here the reminder is the next
+# round hour, too far to wait for.
+# Notifications "unset" (not yet asked): Maestro may grant permissions at launch otherwise.
+- launchApp:
+    permissions:
+      notifications: unset
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-skip|tab-index"
+    timeout: 60000
+- runFlow:
+    when:
+      visible:
+        id: "onboarding-skip"
+    commands:
+      - tapOn:
+          id: "onboarding-skip"
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 30000
+- tapOn:
+    id: "tab-settings"
+- scrollUntilVisible:
+    element:
+      id: "row-notifications"
+    direction: DOWN
+    centerElement: true
+- assertVisible: ".*Tap to turn on reminders.*"
+- takeScreenshot: 20-notifications-off
+- tapOn:
+    id: "tab-index"
+- tapOn:
+    id: "new-note"
+- extendedWaitUntil:
+    visible:
+      id: "field-title"
+    timeout: 15000
+- tapOn:
+    id: "field-title"
+- tapOn:
+    text: "Continue"
+    optional: true
+- inputText: "Call mom"
+- scrollUntilVisible:
+    element:
+      id: "remind-switch"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "remind-switch"
+- scrollUntilVisible:
+    element:
+      id: "save"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 20-reminder-on
+- tapOn:
+    id: "save"
+# iOS: "“Starter” Would Like to Send You Notifications" — Don't Allow / Allow.
+- extendedWaitUntil:
+    visible: ".*Would Like to Send You Notifications.*"
+    timeout: 20000
+- takeScreenshot: 20-permission-at-save
+- tapOn: "Allow"
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 20000
+- assertVisible: ".*Call mom.*"
+- takeScreenshot: 20-home-with-reminder
+- tapOn:
+    id: "tab-settings"
+- scrollUntilVisible:
+    element:
+      id: "row-notifications"
+    direction: DOWN
+    centerElement: true
+- assertVisible: ".*Reminders from your notes can show.*"
+- takeScreenshot: 20-notifications-on

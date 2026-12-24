@@ -1,7 +1,7 @@
 /**
- * Chibi Sketch theme: tokens of design/chibisketch-v1, light / dark from the phone, static fonts, text-size rules,
- * system bars, splash. Three screens ignore the theme: S-06 Trace (dark glass), S-07 Lightbox (white), S-08 Practice
- * (light) — see `fixed`, `ForcedSystemBars` and `<ThemeProvider mode>`.
+ * Starter theme: generated tokens (tokens.gen.ts — the look came from A003's mockup, src/ui/README.md), light / dark from
+ * the phone, static fonts, text-size rules, system bars, splash. A screen that must ignore the theme (a camera view, a
+ * full-screen photo) uses `fixed`, `ForcedSystemBars` and `<ThemeProvider mode>`.
  */
 export { THEMES, ThemeProvider, resolveScheme, useTheme, withAlpha } from './ThemeProvider';
 export type { Theme, ThemeMode } from './ThemeProvider';

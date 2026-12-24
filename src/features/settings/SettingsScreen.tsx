@@ -13,8 +13,10 @@ import { THEME_MODES, type ThemeMode } from '@/db/repos/settings';
 import { showTipsAgain } from '@/db/services/appSettings';
 import { formatBytes, storageUse } from '@/db/services/housekeeping';
 import { t } from '@/i18n';
+import { AppLockSettings } from '@/lock/AppLockSettings';
 import { dayLabel } from '@/i18n/dates';
 import { push } from '@/navigation/push';
+import { NotificationsSettings } from '@/notifications';
 import { useTopOnTabPress } from '@/navigation/useTopOnTabPress';
 import { routes } from '@/routes';
 import { setThemeMode } from '@/theme/preference';
@@ -73,6 +75,11 @@ export function SettingsScreen() {
           <ListRow title={t('settings:s19.theme')} value={MODE[s.themeMode]()} onPress={() => setOpen('theme')} testID="row-theme" />
         </ListGroup>
 
+        <AppLockSettings />
+
+        {/* Notifications block (nothing when app.json switches it off). */}
+        <NotificationsSettings />
+
         <GroupLabel>{t('settings:s19.data')}</GroupLabel>
         <ListGroup>
           <ListRow title={t('settings:s19.backup')} subtitle={t('settings:s20.lastBackup', { date: last ? dayLabel(last) : t('settings:s20.never') })} chevron onPress={() => push(routes.backup())} testID="row-backup" />
@@ -81,6 +88,7 @@ export function SettingsScreen() {
           {s && autoBackupFailedAt(appDeps.db) ? (
             <ListRow title={t('settings:s20.weeklyFailed')} danger chevron onPress={() => push(routes.backup())} testID="row-weekly-failed" />
           ) : null}
+          <ListRow title={t('export:row')} chevron onPress={() => push(routes.exportNotes())} testID="row-export" />
           <ListRow title={t('settings:s19.deleteAll')} danger chevron onPress={() => push(routes.deleteAll())} testID="row-delete-all" />
           <View style={styles.using}>
             <IconText icon="storage" variant="caption" color="inkMuted">

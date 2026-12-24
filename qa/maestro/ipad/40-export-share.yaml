@@ -1,0 +1,48 @@
+appId: com.mandaglobalvn.starter
+name: ipad-40-export-share
+---
+# ST-EX-14: Settings → Export notes → PDF → Share on iPad = a popover that must be anchored (modules/ios-files `share`;
+# an unanchored one aborts the app). The popover is not in Maestro's tree on iPad: the check is that the app is still
+# there after it opened and was dismissed (run-lane.sh fails the lane on any crash report). The earlier tours left notes.
+- runFlow: ../../helpers/open-app.yaml
+- tapOn:
+    id: "tab-settings"
+- scrollUntilVisible:
+    element:
+      id: "row-export"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "row-export"
+- extendedWaitUntil:
+    visible:
+      id: "export-share"
+    timeout: 15000
+- tapOn:
+    id: "kind-pdf"
+- takeScreenshot: ipad-40-export
+- tapOn:
+    id: "export-share"
+- extendedWaitUntil:
+    notVisible:
+      id: "export-progress"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: ipad-40-export-popover
+- tapOn:
+    point: "5%,50%"
+- runFlow:
+    when:
+      visible:
+        id: "PopoverDismissRegion"
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - tapOn:
+          point: "5%,50%"
+- extendedWaitUntil:
+    visible:
+      id: "export-share"
+    timeout: 30000
+- takeScreenshot: ipad-40-after-export-share

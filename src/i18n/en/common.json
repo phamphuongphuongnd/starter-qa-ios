@@ -21,7 +21,12 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "count": "{{count}} / {{max}}",
-    "countA11y": "{{count}} of {{max}} characters"
+    "countA11y": "{{count}} of {{max}} characters",
+    "pickDate": "Choose a date",
+    "pickTime": "Choose a time",
+    "dateHint": "Opens the calendar",
+    "timeHint": "Opens the clock",
+    "doneHint": "Closes the keyboard"
   },
   "unit": {
     "both": "{{us}} ({{metric}})",
@@ -44,6 +49,9 @@
   "date": {
     "day": "{{month}} {{day}}, {{year}}",
     "month": "{{month}} {{year}}",
+    "time": "{{hour}}:{{minute}} {{period}}",
+    "am": "AM",
+    "pm": "PM",
     "short": {
       "jan": "Jan",
       "feb": "Feb",
@@ -87,6 +95,10 @@
     "title": "Starter couldn't open its data",
     "body": "Close the app and open it again. If this keeps happening, free up some space on your phone.",
     "retry": "Try again"
+  },
+  "dbFull": {
+    "title": "Your phone is full",
+    "body": "Starter needs a little free space to open your notes. Nothing is lost. Free up some space (delete videos or apps you don't use), then try again."
   },
   "toggle": {
     "on": "On",

@@ -6,6 +6,7 @@
  */
 import { cleanNote, latestAllowedDay, validateNote, type NoteDraft, type NoteFieldError } from '@/domain/notes';
 import { localDate } from '@/domain/dates';
+import { isLocalDateTime } from '@/domain/reminders';
 
 import { deleteNoteRow, getNote, insertNote, updateNoteRow } from '../repos/notes';
 import { whileInFlight } from './inFlight';
@@ -19,15 +20,25 @@ export type SaveNoteOutcome = { ok: true; id: number } | { ok: false; errors: No
 /** `png`: the picked file is a PNG (may be transparent: kept as PNG, thumbnail too — B-03). */
 export type PhotoChange = { kind: 'keep' } | { kind: 'new'; uri: string; png?: boolean } | { kind: 'remove' };
 
-/** New note (id null) or edit. */
-export async function saveNote(deps: AppDeps, id: number | null, draft: NoteDraft, photo: PhotoChange = { kind: 'keep' }): Promise<SaveNoteOutcome> {
+/**
+ * New note (id null) or edit. `remindAt` (notifications block, "Remind me"): local `YYYY-MM-DDTHH:mm`, null = none,
+ * undefined = leave as it is (a new note: none). The form validated it (domain/reminders.ts); anything else is stored as none.
+ * The scheduled notification follows by itself: the block re-plans when the notes table changes.
+ */
+export async function saveNote(
+  deps: AppDeps,
+  id: number | null,
+  draft: NoteDraft,
+  photo: PhotoChange = { kind: 'keep' },
+  remindAt?: string | null,
+): Promise<SaveNoteOutcome> {
   const at = deps.clock.now();
   const before = id == null ? null : getNote(deps.db, id);
   // The phone's clock was set back after the save: the stored day may now be "tomorrow". Keeping it is not choosing it.
   const today = localDate(at);
   const errors = validateNote(draft, latestAllowedDay(today, draft.date, before?.date));
   if (errors.length) return { ok: false, errors };
-  const n = cleanNote(draft);
+  const n = { ...cleanNote(draft), ...(remindAt === undefined ? null : { remindAt: isLocalDateTime(remindAt) ? remindAt : null }) };
   const iso = at.toISOString();
 
   if (photo.kind !== 'new') {

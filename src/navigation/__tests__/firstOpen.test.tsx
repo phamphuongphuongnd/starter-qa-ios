@@ -42,7 +42,7 @@ function walk(node: TestInstance | string, visit: (n: TestInstance | string) => 
   if (typeof node !== 'string') node.children.forEach((c) => walk(c, visit));
 }
 
-it('fresh install: Get started → Home, and onboarding is gone', async () => {
+it('fresh install: Next, Next, Get started → Home, and onboarding is gone', async () => {
   process.env.EXPO_ROUTER_IMPORT_MODE = 'sync';
   const context = getMockContext({
     _layout: () => (
@@ -77,6 +77,8 @@ it('fresh install: Get started → Home, and onboarding is gone', async () => {
       expect([testID, press]).toEqual([testID, expect.any(Function)]);
       press!();
     });
+  await tap('onboarding-next');
+  await tap('onboarding-next');
   await tap('get-started');
   await tap('get-started'); // a second fast tap changes nothing
   // expo-sqlite's change event on the phone.

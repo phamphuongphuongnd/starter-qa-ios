@@ -27,9 +27,10 @@ say "orientations~ipad= $(pb UISupportedInterfaceOrientations~ipad "$PL" | tr -d
 say "UIRequiresFullScreen = $(pb UIRequiresFullScreen "$PL")"
 say "URL schemes      = $(pb CFBundleURLTypes "$PL" | grep -v 'Dict\|Array\|}\|)' | tr -d ' ' | tr '\n' ' ')"
 
-# Honest "not used" strings only: expo-image-picker's binary references the camera and the photo library (ITMS-90683),
-# the app asks for neither (system picker).
-KEYS="NSCameraUsageDescription NSPhotoLibraryUsageDescription"
+# Honest "not used" strings: expo-image-picker's binary references the camera and the photo library (ITMS-90683),
+# the app asks for neither (system picker). App lock block (plugins/withAppLock.js): the app's own Face ID purpose —
+# on: "…uses Face ID to unlock the app…", off: "…does not use Face ID".
+KEYS="NSCameraUsageDescription NSFaceIDUsageDescription NSPhotoLibraryUsageDescription"
 # expo-background-task (weekly backup): BGTaskScheduler processing + background fetch, nothing else.
 BG_MODES="fetch processing"
 say "== Info.plist: permission strings (only the honest 'not used' ones)"
@@ -41,6 +42,9 @@ purpose() { # <key> <phrase the string must contain>
 }
 purpose NSCameraUsageDescription 'does not use the camera'
 purpose NSPhotoLibraryUsageDescription 'does not read your photo library'
+purpose NSFaceIDUsageDescription 'Face ID'
+FACE=$(pb NSFaceIDUsageDescription "$PL")
+echo "$FACE" | grep -q 'PRODUCT_NAME' && bad "NSFaceIDUsageDescription is the library default (\$(PRODUCT_NAME)…), not the app's own"
 ALLUSAGE=$(/usr/libexec/PlistBuddy -c "Print" "$PL" | grep -o 'NS[A-Za-z]*UsageDescription' | sort -u | tr '\n' ' ')
 say "all *UsageDescription keys = $ALLUSAGE"
 for k in $ALLUSAGE; do
@@ -53,6 +57,16 @@ MODES=$(pb UIBackgroundModes "$PL" | grep -v 'Array\|}' | tr -d ' ' | sort | tr 
 say "UIBackgroundModes = ${MODES:-<absent>}"
 [ "$MODES" = "$BG_MODES" ] || bad "UIBackgroundModes is '$MODES', expected '$BG_MODES'"
 say "BGTaskSchedulerPermittedIdentifiers = $(pb BGTaskSchedulerPermittedIdentifiers "$PL" | grep -v 'Array\|}' | tr -d ' ' | tr '\n' ' ')"
+
+# Notifications block: local reminders only — no push, so no aps-environment entitlement (plugins/withNotifications.js).
+# A simulator build is not signed: the entitlements are read from the project (2nd argument) when given.
+if [ -n "$IOSDIR" ]; then
+  ENT=$(find "$IOSDIR" -maxdepth 3 -name '*.entitlements' -not -path '*/Pods/*' 2>/dev/null)
+  say "entitlements files = ${ENT:-<none>}"
+  for e in $ENT; do
+    if /usr/libexec/PlistBuddy -c 'Print :aps-environment' "$e" >/dev/null 2>&1; then bad "aps-environment in $e (push not used)"; else say "aps-environment: absent ($(basename "$e"))"; fi
+  done
+fi
 
 say "== Info.plist: ATS / encryption"
 A=$(pb NSAppTransportSecurity:NSAllowsArbitraryLoads "$PL"); say "NSAllowsArbitraryLoads = ${A:-<absent>}"

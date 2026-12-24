@@ -46,7 +46,8 @@ let running: Promise<void> | null = null;
  * when `migrate` runs.
  */
 export function ensureMigrated(): Promise<void> {
-  running ??= migrateIfNeeded(sqlite, () => migrate(expoDb, migrations)).then(
+  // Async: a database that cannot be opened (B-21, phone full) rejects here — never throws into the caller's effect.
+  running ??= (async () => migrateIfNeeded(sqlite, () => migrate(expoDb, migrations)))().then(
     () => {},
     (e: unknown) => {
       running = null;

@@ -1,0 +1,12 @@
+appId: com.mandaglobalvn.starter
+name: look-40-pickers-xxxl
+---
+# ST-DT-10 + ST-KB-03 at the largest text size: the Sheets fit, Cancel / Done reachable; the Done bar's label grows.
+- runFlow:
+    file: ../../helpers/pickers.yaml
+    env:
+      P: look-xxxl-pickers
+- runFlow:
+    file: ../../helpers/done-bar.yaml
+    env:
+      P: look-xxxl

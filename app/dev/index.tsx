@@ -16,6 +16,7 @@ const ENTRIES: [string, Href][] = [
   ['Backup & restore', routes.backup()],
   ['Privacy & about', routes.about()],
   ['Delete all data', routes.deleteAll()],
+  ['Export notes', routes.exportNotes()],
   ['UI kit', '/dev/ui' as Href],
   ['UI kit (dark)', '/dev/ui?theme=dark' as Href],
 ];

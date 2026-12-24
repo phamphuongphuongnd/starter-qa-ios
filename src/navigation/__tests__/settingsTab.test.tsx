@@ -181,7 +181,7 @@ it('Delete all data: the gate closes over Settings → onboarding, then the tabs
     markTablesChanged(['settings']);
   });
   expect(stack()).toEqual(['onboarding']);
-  await tap('get-started');
+  await tap('onboarding-skip'); // Skip marks it seen as Get started does
   await go(() => markTablesChanged(['settings']));
   expect([stack(), tab()]).toEqual([['(tabs)'], 'index']);
 });

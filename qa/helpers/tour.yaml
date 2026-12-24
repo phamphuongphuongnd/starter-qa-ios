@@ -9,14 +9,16 @@ name: tour
     clearState: true
 - extendedWaitUntil:
     visible:
-      id: "get-started"
+      id: "onboarding-next"
     timeout: 60000
 - takeScreenshot: ${P}-01-onboarding
-- scrollUntilVisible:
-    element:
-      id: "get-started"
-    direction: DOWN
-    centerElement: true
+# Next / Get started sit in the fixed bar under the pages: always on screen, at the largest text too.
+- tapOn:
+    id: "onboarding-next"
+- takeScreenshot: ${P}-01b-onboarding-p2
+- tapOn:
+    id: "onboarding-next"
+- takeScreenshot: ${P}-01c-onboarding-p3
 - tapOn:
     id: "get-started"
 - extendedWaitUntil:

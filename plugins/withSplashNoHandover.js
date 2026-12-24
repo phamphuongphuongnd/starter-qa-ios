@@ -14,7 +14,7 @@
  */
 const { withMainActivity } = require('expo/config-plugins');
 
-const MARK = '// chibisketch: splash without hand-over (plugins/withSplashNoHandover.js)';
+const MARK = '// starter: splash without hand-over (plugins/withSplashNoHandover.js)';
 
 function addClearListener(contents, language) {
   if (contents.includes(MARK)) return contents;

@@ -51,3 +51,7 @@ qa/perf-data/
 *.apk
 qa/android/apk/
 qa/android/out/
+
+# test coverage output and stray emulator screenshots
+coverage/
+Screenshot_*.png

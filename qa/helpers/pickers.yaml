@@ -1,0 +1,70 @@
+appId: com.mandaglobalvn.starter
+name: pickers
+---
+# env P (screenshot prefix). ST-DT-10: the iOS date / time Sheets of src/ui/DateField.tsx (DateField: inline calendar,
+# TimeField: wheel) on the note form — the Sheet fits the screen and Cancel / Done can be reached and tapped, in the
+# flow's look (light / dark) and text size (*.xxxl = largest). Ends on the note form with a reminder switched on.
+- runFlow: open-app.yaml
+- tapOn:
+    id: "new-note"
+- extendedWaitUntil:
+    visible:
+      id: "field-date"
+    timeout: 15000
+# Date: opens on the note's date (today); Cancel closes it and changes nothing.
+- tapOn:
+    id: "field-date"
+- extendedWaitUntil:
+    visible:
+      id: "picker-native"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${P}-date-sheet
+# Largest text on a small iPhone: the buttons may sit under the calendar — they must still be reachable.
+- scrollUntilVisible:
+    element:
+      id: "picker-cancel"
+    direction: DOWN
+- assertVisible:
+    id: "picker-done"
+- tapOn:
+    id: "picker-cancel"
+- extendedWaitUntil:
+    notVisible:
+      id: "picker-native"
+    timeout: 10000
+# Time: "Remind me" on (the whole row toggles) → the reminder's date + time fields; the time opens a wheel; Done keeps it.
+- scrollUntilVisible:
+    element:
+      id: "remind-switch"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "remind-switch"
+- scrollUntilVisible:
+    element:
+      id: "field-remind-time"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: ${P}-reminder-fields
+- tapOn:
+    id: "field-remind-time"
+- extendedWaitUntil:
+    visible:
+      id: "picker-native"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: ${P}-time-sheet
+- scrollUntilVisible:
+    element:
+      id: "picker-done"
+    direction: DOWN
+- tapOn:
+    id: "picker-done"
+- extendedWaitUntil:
+    notVisible:
+      id: "picker-native"
+    timeout: 10000
+- takeScreenshot: ${P}-after-time

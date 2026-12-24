@@ -1,0 +1,27 @@
+appId: com.mandaglobalvn.starter
+name: done-bar
+---
+# env P. iPhone only (an iPad keypad has its own hide key: no bar — qa/maestro/ipad/50-keypad.yaml). On the note form:
+# Amount's number pad carries the "Done" bar (src/ui/doneBar.tsx); its look follows the flow's theme / text size
+# (ST-KB-03); Done closes the keypad and keeps the number (ST-KB-02).
+- scrollUntilVisible:
+    element:
+      id: "field-amount"
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: "field-amount"
+- inputText: "7"
+- extendedWaitUntil:
+    visible:
+      id: "keyboard-done"
+    timeout: 5000
+- takeScreenshot: ${P}-done-bar
+- tapOn:
+    id: "keyboard-done"
+- extendedWaitUntil:
+    notVisible:
+      id: "keyboard-done"
+    timeout: 5000
+# the number stays in the field
+- assertVisible: "7"

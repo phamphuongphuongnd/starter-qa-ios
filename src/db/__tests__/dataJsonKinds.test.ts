@@ -33,7 +33,7 @@ function makeDb(): AppDb {
   const sqlite = new Database(':memory:');
   sqlite.exec(`
     create table notes (id integer primary key autoincrement, title text not null, body text not null default '',
-      amount_cents integer, date text not null, photo_path text, pinned integer default 0, tags text);
+      amount_cents integer, date text not null, photo_path text, pinned integer default 0, tags text, remind_at text);
     create table settings (key text primary key, value text not null);`);
   return { session: { client: sqlite } } as unknown as AppDb;
 }

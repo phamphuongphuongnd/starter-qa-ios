@@ -11,6 +11,7 @@ import { Directory, File, FileMode, Paths, type FileHandle } from 'expo-file-sys
 import { Platform } from 'react-native';
 
 import { bytesUnder, filesUnder } from '@/db/services/native/dirs';
+import { withLockSuspended } from '@/lock/outside';
 
 import { AndroidFolders } from '../../modules/android-folders';
 import { IosFiles } from '../../modules/ios-files';
@@ -143,7 +144,7 @@ export function shareBackupFile(uri: string, dialogTitle: string): Promise<boole
 
 /** "Restore from file": system file picker → its cache copy (read later in pieces), or null when cancelled. */
 export async function pickBackupFile(): Promise<PickedFile | null> {
-  const r = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false });
+  const r = await withLockSuspended(() => DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true, multiple: false }));
   if (r.canceled || !r.assets?.length) return null;
   const a = r.assets[0]!;
   return { uri: a.uri, size: a.size ?? new File(a.uri).size ?? 0, name: a.name };
@@ -171,12 +172,12 @@ function namesIn(dir: Directory): string[] {
  * Copies `from` into `dir` as `name`, piece by piece, never over a file already there ("name (2)"); resolves with the name
  * it got. A copy that fails removes only the file it made. Closes `from`.
  */
-async function writeInto(dir: Directory, name: string, from: ByteSource): Promise<string> {
+async function writeInto(dir: Directory, name: string, from: ByteSource, mime = BACKUP_MIME): Promise<string> {
   let made: File | null = null;
   let handle: FileHandle | null = null;
   try {
     const free = freeName(name, namesIn(dir));
-    made = dir.createFile(free, BACKUP_MIME);
+    made = dir.createFile(free, mime);
     const savedAs = namedByUri(made.uri) ? made.name : free; // the phone may still have changed it
     handle = made.open(FileMode.WriteOnly);
     for (;;) {
@@ -218,7 +219,7 @@ async function writeInto(dir: Directory, name: string, from: ByteSource): Promis
 export async function pickBackupFolder(): Promise<PickedFolder | null> {
   let dir: Directory | null;
   try {
-    dir = await Directory.pickDirectoryAsync();
+    dir = await withLockSuspended(() => Directory.pickDirectoryAsync()); // App lock: not leaving the app
   } catch {
     return null; // cancelled
   }
@@ -228,13 +229,28 @@ export async function pickBackupFolder(): Promise<PickedFolder | null> {
 }
 
 /**
+ * Folder picker → a copy of a file from the cache (src/export: PDF / CSV), with the same rules as a backup: never over a
+ * file already there ("name (2)"), a failed copy removes only what it made. The name it got; null = cancelled.
+ */
+export async function copyToPickedFolder(uri: string, name: string, mime: string): Promise<string | null> {
+  let dir: Directory | null;
+  try {
+    dir = await withLockSuspended(() => Directory.pickDirectoryAsync()); // App lock: not leaving the app
+  } catch {
+    return null; // cancelled
+  }
+  if (!dir) return null;
+  return writeInto(dir, name, openInput(uri), mime);
+}
+
+/**
  * Folder picker for the weekly backup (A010). Android: SAF tree uri (permission kept across restarts). iOS: the picked URL
  * is security-scoped and lapses when the app restarts → a bookmark is stored instead (./iosFolder.ts).
  */
 export async function pickAutoFolder(): Promise<{ uri: string; label: string } | null> {
   let dir: Directory | null;
   try {
-    dir = await Directory.pickDirectoryAsync();
+    dir = await withLockSuspended(() => Directory.pickDirectoryAsync()); // App lock: not leaving the app
   } catch {
     return null; // cancelled
   }

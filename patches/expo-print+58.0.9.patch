@@ -1,0 +1,77 @@
+diff --git a/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintModule.kt b/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintModule.kt
+index 0000000..0000000 100644
+--- a/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintModule.kt
++++ b/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintModule.kt
+@@ -11,6 +11,7 @@ import expo.modules.kotlin.exception.CodedException
+ import expo.modules.kotlin.exception.Exceptions
+ import expo.modules.kotlin.functions.Coroutine
+ import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.launch
+ import kotlinx.coroutines.suspendCancellableCoroutine
+ import kotlinx.coroutines.withContext
+ import java.io.File
+@@ -25,6 +26,12 @@ private const val ORIENTATION_LANDSCAPE = "landscape"
+ 
+ class PrintModule : Module() {
+   private val jobName = "Printing"
++
++  // [starter-patch] printToFileAsync: the render task (and its WebView) must stay reachable until Chromium has written
++  // the PDF. Held only by a local before, a garbage collection during a long write destroyed the WebView: its renderer
++  // was killed ("isolated not needed") and the promise failed ("writing the PDF data") or never settled (~60 pages).
++  private val activeRenderTasks = mutableSetOf<PrintPDFRenderTask>()
++
+   override fun definition() = ModuleDefinition {
+     Name("ExpoPrint")
+ 
+@@ -100,10 +107,30 @@ class PrintModule : Module() {
+     return withContext(Dispatchers.Main) {
+       return@withContext suspendCancellableCoroutine { continuation ->
+         val renderTask = PrintPDFRenderTask(context, options)
++        val callbacks = createPrintToFileCallbacks(options, continuation)
++        activeRenderTasks.add(renderTask)
++        // Released after the callback has returned (not inside Chromium's own call).
++        val done = {
++          appContext.mainQueue.launch {
++            activeRenderTasks.remove(renderTask)
++            renderTask.destroy()
++          }
++        }
++        continuation.invokeOnCancellation { done() }
+         renderTask.render(
+           outputFile,
+           fileDescriptor,
+-          createPrintToFileCallbacks(options, continuation)
++          object : PrintPDFRenderTask.Callbacks() {
++            override fun onRenderFinished(document: PrintDocumentAdapter, outputFile: File?, numberOfPages: Int) {
++              done()
++              callbacks.onRenderFinished(document, outputFile, numberOfPages)
++            }
++
++            override fun onRenderError(exception: CodedException) {
++              done()
++              callbacks.onRenderError(exception)
++            }
++          }
+         )
+       }
+     }
+diff --git a/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintPDFRenderTask.kt b/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintPDFRenderTask.kt
+index 0000000..0000000 100644
+--- a/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintPDFRenderTask.kt
++++ b/node_modules/expo-print/android/src/main/java/expo/modules/print/PrintPDFRenderTask.kt
+@@ -48,6 +48,15 @@ internal class PrintPDFRenderTask(private val context: Context, private val opti
+     webView.loadDataWithBaseURL(null, html, "text/html; charset=utf-8", "UTF-8", null)
+   }
+ 
++  // [starter-patch] Frees the WebView (and its renderer process) once the PDF is written or failed. Main thread.
++  @UiThread
++  fun destroy() {
++    if (::webView.isInitialized) {
++      webView.stopLoading()
++      webView.destroy()
++    }
++  }
++
+   private val printAttributes: PrintAttributes
+     get() {
+       val builder = PrintAttributes.Builder()

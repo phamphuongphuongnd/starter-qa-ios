@@ -1,0 +1,27 @@
+{
+  "channel": "Reminders",
+  "note": {
+    "body": "Tap to open the note"
+  },
+  "settings": {
+    "group": "Notifications",
+    "row": "Notifications",
+    "on": "On",
+    "off": "Off",
+    "blocked": "Off in phone settings",
+    "subtitleOn": "Reminders from your notes can show",
+    "subtitleOff": "Tap to turn on reminders",
+    "subtitleBlocked": "Tap to open phone settings",
+    "onTime": "Reminders on time",
+    "onTimeOn": "On",
+    "onTimeOff": "May be late",
+    "onTimeSubtitleOn": "Reminders show at the exact time",
+    "onTimeSubtitleOff": "Tap to allow alarms & reminders"
+  },
+  "exact": {
+    "title": "Get reminders on time?",
+    "body": "To save battery, Android may show reminders late. Allow \"Alarms & reminders\" for Starter so they show at the exact time.",
+    "allow": "Allow",
+    "notNow": "Not now"
+  }
+}

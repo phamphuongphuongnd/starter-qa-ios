@@ -1,0 +1,12 @@
+appId: com.mandaglobalvn.starter
+name: look-30-pickers-dark
+---
+# ST-DT-10 + ST-KB-03 in dark: date / time Sheets and the number pad's Done bar.
+- runFlow:
+    file: ../../helpers/pickers.yaml
+    env:
+      P: look-dark-pickers
+- runFlow:
+    file: ../../helpers/done-bar.yaml
+    env:
+      P: look-dark

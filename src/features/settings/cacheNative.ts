@@ -2,8 +2,8 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 const MIN_AGE_MS = 10_000;
-/** Last exported backup · picked backups · picked pictures · pictures being resized. */
-const FOLDERS = ['backup', 'DocumentPicker', 'ImagePicker', 'ImageManipulator'];
+/** Last exported backup · picked backups · picked pictures · pictures being resized · last PDF / CSV export · expo-print. */
+const FOLDERS = ['backup', 'DocumentPicker', 'ImagePicker', 'ImageManipulator', 'export', 'Print'];
 
 /** Delete all: nothing of the user's stays behind in the cache either. Never throws. */
 export function emptyCache(): void {

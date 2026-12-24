@@ -34,7 +34,7 @@ const stub = (label: string) =>
   function Stub() {
     return <Text>{label}</Text>;
   };
-const ROUTES = ['note/new', 'note/[id]', 'settings/backup', 'settings/about', 'settings/delete-all', 'dev/index', 'dev/ui'];
+const ROUTES = ['note/new', 'note/[id]', 'settings/backup', 'settings/about', 'settings/delete-all', 'settings/export', 'dev/index', 'dev/ui'];
 
 function textsOf(node: TestInstance | string, out: string[] = []): string[] {
   if (typeof node === 'string') out.push(node);
@@ -121,6 +121,7 @@ describe('onboarded', () => {
     ['/note/new', 'note/new'],
     ['/settings/backup', 'settings/backup'],
     ['/settings/delete-all', 'settings/delete-all'],
+    ['/settings/export', 'settings/export'],
   ])('%s opens its screen', async (url, name) => {
     await open(url, { onboarded: true, dev: false });
     expect(screenText()).toContain(`route ${name}`);

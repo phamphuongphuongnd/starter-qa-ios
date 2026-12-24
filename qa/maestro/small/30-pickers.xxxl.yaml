@@ -1,0 +1,12 @@
+appId: com.mandaglobalvn.starter
+name: small-30-pickers-xxxl
+---
+# ST-DT-10 on the smallest iPhone at the largest text size: the inline calendar Sheet is the tallest one in the kit.
+- runFlow:
+    file: ../../helpers/pickers.yaml
+    env:
+      P: se-xxxl-pickers
+- runFlow:
+    file: ../../helpers/done-bar.yaml
+    env:
+      P: se-xxxl

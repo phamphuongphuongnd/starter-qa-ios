@@ -10,6 +10,7 @@ import { atLeastScale, useTheme } from '@/theme';
 import { useBackStep } from './backHandler';
 import { Button } from './Button';
 import { sheetRoom, useKeyboardOverlap } from './keyboard';
+import { overlayShown } from './overlayEvents';
 import { KeyboardAvoid, KeyboardScrollView } from './keyboardAvoid';
 import { IS_IOS } from './platform';
 import { useSheetGate, type SheetGate, type SheetHandle } from './sheetGate';
@@ -89,7 +90,7 @@ export function DialogLayer({ onCancel, clear, children }: { onCancel?: () => vo
 export function ConfirmDialog({ visible, onDismiss, ...card }: DialogProps & { visible: boolean; onDismiss?: () => void }) {
   const cancel = card.busy ? undefined : (onDismiss ?? (card.single ? card.onConfirm : card.onCancel));
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={cancel}>
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={cancel} onShow={overlayShown}>
       <DialogLayer onCancel={cancel}>
         <DialogCard {...card} />
       </DialogLayer>
@@ -274,7 +275,7 @@ function OpenSheet({ onClose, dirty = false, discard, ref, ...content }: SheetCo
   const gate = useSheetGate(dirty);
   useHandle(ref, gate);
   return (
-    <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={gate.request}>
+    <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={gate.request} onShow={overlayShown}>
       <GestureHandlerRootView style={styles.flex}>
         <SheetFrame {...content} gate={gate} onClosed={onClose} />
         <ConfirmDialog visible={gate.phase === 'asking'} {...discardCard(discard, gate.keep, gate.leave)} />

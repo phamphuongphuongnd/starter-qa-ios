@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 
 import { t } from '@/i18n';
+import { NotificationsRoot } from '@/notifications';
 import { routes } from '@/routes';
 import { useForcedBars, useTheme } from '@/theme';
 import { StackHeader } from '@/ui';
@@ -51,10 +52,13 @@ export function RootStack() {
           <Stack.Screen name="settings/backup" options={{ title: t('settings:s20.title') }} />
           <Stack.Screen name="settings/about" options={{ title: t('settings:s23.title') }} />
           <Stack.Screen name="settings/delete-all" options={{ title: t('settings:s24.title') }} />
+          <Stack.Screen name="settings/export" options={{ title: t('export:s25.title') }} />
         </Stack.Protected>
         {DEV_ROUTES ? DEV_SCREENS : []}
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: onboarded, animation: onboarded ? 'default' : 'none' }} />
       </Stack>
+      {/* Notifications block: taps → screens, reminders re-planned (nothing when app.json switches it off). */}
+      <NotificationsRoot />
     </>
   );
 }

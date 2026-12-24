@@ -5,6 +5,7 @@ import android.content.ComponentCallbacks
 import android.content.res.Configuration
 import android.os.Build
 import android.view.Window
+import android.view.WindowManager
 import android.view.WindowInsetsController
 import androidx.core.view.WindowInsetsControllerCompat
 import com.facebook.react.bridge.LifecycleEventListener
@@ -35,6 +36,11 @@ internal fun Window.applyBarsLight(light: Boolean) {
     val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
     insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
   }
+}
+
+/** App lock (src/lock/recents.ts): no screenshots / screen recording, blank in Recents, on this window. */
+internal fun Window.applySecure(on: Boolean) {
+  if (on) addFlags(WindowManager.LayoutParams.FLAG_SECURE) else clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
 }
 
 class SystemBarsModule : Module(), ExtraWindowEventListener {
@@ -80,6 +86,20 @@ class SystemBarsModule : Module(), ExtraWindowEventListener {
       extraWindows.forEach { it.applyBarsLight(light) }
       return@AsyncFunction
     }.runOnQueue(Queues.MAIN)
+
+    /**
+     * App lock on (A009 B-03): the Recents card shows no app content. Android 13+: setRecentsScreenshotEnabled(false) —
+     * screenshots still work. Older Android, or `secure` (app.json withAppLock blockScreenshots): FLAG_SECURE on the
+     * activity and every <Modal> window. JS calls it again each time the app comes back (a recreated activity starts clean).
+     */
+    AsyncFunction("setHideInRecents") { hide: Boolean, secure: Boolean ->
+      secureWindows = secure || (hide && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU)
+      val activity = appContext.currentActivity
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) activity?.setRecentsScreenshotEnabled(!hide)
+      activity?.window?.applySecure(secureWindows)
+      extraWindows.forEach { it.applySecure(secureWindows) }
+      return@AsyncFunction
+    }.runOnQueue(Queues.MAIN)
   }
 
   /**
@@ -109,6 +129,7 @@ class SystemBarsModule : Module(), ExtraWindowEventListener {
   // <Modal> windows get the phone's light/dark from React Native's edge-to-edge setup; re-apply the app's choice after.
   override fun onExtraWindowCreate(window: Window) {
     extraWindows.add(window)
+    if (secureWindows) window.applySecure(true)
     val light = lastLight ?: return
     window.applyBarsLight(light)
     window.decorView.post { window.applyBarsLight(light) }
@@ -120,6 +141,7 @@ class SystemBarsModule : Module(), ExtraWindowEventListener {
 
   companion object {
     private var lastLight: Boolean? = null
+    private var secureWindows = false
     private val extraWindows = Collections.newSetFromMap<Window>(WeakHashMap())
   }
 }

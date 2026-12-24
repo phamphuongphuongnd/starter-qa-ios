@@ -27,10 +27,12 @@ export const notes = sqliteTable(
     date: text('date').notNull(),
     /** Relative: `photos/n-….jpg`; null = no photo. */
     photoPath: text('photo_path'),
+    /** "Remind me" (notifications block): the phone's local wall time `YYYY-MM-DDTHH:mm`; null = no reminder. */
+    remindAt: text('remind_at'),
     createdAt: text('created_at').notNull().default(now),
     updatedAt: text('updated_at').notNull().default(now),
   },
-  (t) => [index('notes_date_idx').on(t.date, t.createdAt)],
+  (t) => [index('notes_date_idx').on(t.date, t.createdAt), index('notes_remind_idx').on(t.remindAt)],
 );
 
 /** Key → JSON value (repos/settings.ts lists the keys and defaults). */

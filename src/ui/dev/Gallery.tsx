@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MAX_FONT_SCALE, ThemeProvider, useTheme, type ThemeMode } from '@/theme';
 
 import * as UI from '..';
+import { cleanMoneyTyping } from '../numberInput';
 
 /**
  * Everything in the kit on one page, part by part (development builds: /dev/ui?part=fields&theme=dark). The English texts
@@ -91,6 +92,10 @@ function Fields() {
   const [pw, setPw] = useState('secret');
   const [body, setBody] = useState('Bread, butter, tea');
   const form = UI.useFormErrors<'title'>();
+  const [day, setDay] = useState<string | null>('2026-12-23');
+  const [time, setTime] = useState<string | null>(null);
+  const [amount, setAmount] = useState('12.50');
+  const [qty, setQty] = useState('');
   return (
     <>
       <UI.SearchField value={q} onChangeText={setQ} placeholder="Search notes" />
@@ -112,6 +117,26 @@ function Fields() {
         </UI.FieldCell>
         <UI.FieldCell style={styles.cell}>
           <UI.SelectField label="A label long enough for two lines here" placeholder="Not set" onPress={noop} />
+        </UI.FieldCell>
+      </UI.FieldRow>
+      <UI.FieldRow>
+        <UI.FieldCell style={styles.cell}>
+          <UI.DateField label="Day" value={day} max="2026-12-31" onChange={setDay} />
+        </UI.FieldCell>
+        <UI.FieldCell style={styles.cell}>
+          <UI.TimeField label="Time" value={time} onChange={setTime} />
+        </UI.FieldCell>
+      </UI.FieldRow>
+      <UI.DateField label="Due (optional)" value={null} help="Leave it empty for no date." onChange={noop} />
+      <UI.DateField label="Date" value="2027-01-04" error="The date can't be after today" onChange={noop} />
+      <UI.TimeField label="Reminder" value="21:05" disabled onChange={noop} />
+      {/* Number keypads: on an iPhone a "Done" bar sits above them (doneBar.tsx), one per field. */}
+      <UI.FieldRow>
+        <UI.FieldCell style={styles.cell}>
+          <UI.TextField label="Amount" keyboardType="decimal-pad" value={amount} onChangeText={(x) => setAmount(cleanMoneyTyping(x))} testID="gallery-amount" />
+        </UI.FieldCell>
+        <UI.FieldCell style={styles.cell}>
+          <UI.TextField label="Quantity" keyboardType="number-pad" value={qty} onChangeText={setQty} placeholder="0" testID="gallery-qty" />
         </UI.FieldCell>
       </UI.FieldRow>
       <UI.TextField label="Password (optional)" password value={pw} onChangeText={setPw} help="If you forget it, the backup can't be opened." />

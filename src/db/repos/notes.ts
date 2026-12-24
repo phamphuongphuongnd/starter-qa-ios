@@ -15,7 +15,8 @@ export function getNote(db: AppDb, id: number): NoteRow | null {
   return rawGet(db, 'select * from "notes" where "id" = ?', [id], mapNote);
 }
 
-export function insertNote(db: AppDb, row: Omit<NoteRow, 'id'>): number {
+/** `remindAt` may be left out (no reminder). */
+export function insertNote(db: AppDb, row: Omit<NoteRow, 'id' | 'remindAt'> & { remindAt?: string | null }): number {
   return rawInsert(db, notes, row);
 }
 
@@ -32,4 +33,16 @@ export const countNotes = (db: AppDb) => Number(rawValue(db, 'select count(*) fr
 /** Every file path the notes use (orphan clean-up, storage). */
 export function noteFilePaths(db: AppDb): string[] {
   return rawRows<{ p: string }>(db, 'select "photo_path" as "p" from "notes" where "photo_path" is not null').map((r) => r.p);
+}
+
+/**
+ * Notes with a reminder at or after `from` (local `YYYY-MM-DDTHH:mm`), soonest first, at most `limit` — the notifications
+ * block's plan (src/notifications/reminders.ts). Uses notes_remind_idx.
+ */
+export function listUpcomingReminders(db: AppDb, from: string, limit: number): { id: number; title: string; body: string; remindAt: string }[] {
+  return rawRows<{ id: number; title: string; body: string; remindAt: string }>(
+    db,
+    'select "id", "title", "body", "remind_at" as "remindAt" from "notes" where "remind_at" >= ? order by "remind_at", "id" limit ?',
+    [from, limit],
+  );
 }

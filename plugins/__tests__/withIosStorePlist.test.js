@@ -31,6 +31,10 @@ describe('withIosStorePlist', () => {
     expect(out.NSPhotoLibraryUsageDescription).toBe('photo');
   });
 
+  it('keeps the Face ID purpose string App lock sets (plugins/withAppLock.js)', () => {
+    expect(cleanInfoPlist({ NSFaceIDUsageDescription: 'face' }, { purposeStrings: { NSCameraUsageDescription: 'camera' } }).NSFaceIDUsageDescription).toBe('face');
+  });
+
   it('is a no-op when the keys are absent', () => {
     expect(cleanInfoPlist({})).toEqual({ NSAppTransportSecurity: { NSAllowsArbitraryLoads: false } });
   });
