@@ -32,7 +32,16 @@ name: add-note
       - inputText: ${TITLE}
 - assertVisible: ".*${TITLE}.*"
 # Save must not sit under the keyboard (its prediction bar took the tap on a small iPhone at the largest text).
-- hideKeyboard
+# Close the keyboard without `hideKeyboard` (at the largest text its tap opened the Date field — run 51528419754): Return
+# on the title, and when that moved on to Amount's number pad, its Done bar.
+- pressKey: Enter
+- runFlow:
+    when:
+      visible:
+        id: "keyboard-done"
+    commands:
+      - tapOn:
+          id: "keyboard-done"
 - scrollUntilVisible:
     element:
       id: "save"
