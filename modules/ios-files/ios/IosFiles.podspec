@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
   s.summary        = 'Starter iOS file helpers (backup exclusion, folder bookmarks)'
   s.description    = 'Starter iOS file helpers (backup exclusion, folder bookmarks)'
   s.author         = ''
-  s.homepage       = 'https://github.com/phamphuongphuongnd/starter-qa-ios'
+  s.homepage       = 'https://github.com/MA-Global-VN/P_starter'
   s.license        = 'UNLICENSED'
   s.platforms      = { :ios => '16.4' }
   s.source         = { git: '' }

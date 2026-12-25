@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
   s.summary        = 'Starter backup crypto: PBKDF2, raw DEFLATE, AES-GCM, SHA-256'
   s.description    = 'Starter backup crypto: PBKDF2, raw DEFLATE, AES-GCM, SHA-256'
   s.author         = ''
-  s.homepage       = 'https://github.com/phamphuongphuongnd/starter-qa-ios'
+  s.homepage       = 'https://github.com/MA-Global-VN/P_starter'
   s.license        = 'UNLICENSED'
   s.platforms      = { :ios => '16.4' }
   s.source         = { git: '' }

@@ -53,6 +53,14 @@ describe('UI kit rules', () => {
     expect(ICON_NAMES.filter((n) => !iconPaths(n)?.length || iconPaths(n).some((p) => !p.d.startsWith('M')))).toEqual([]);
   });
 
+  it('every Modal of the kit reports onShow and has <OverlayTop /> as its first child (App lock stays on top: B-LK-01 Android, B-LK-03 iOS)', () => {
+    const modals = files.flatMap(({ f, src }) => [...src.matchAll(/<Modal\b([^>]*)>\s*(?:<GestureHandlerRootView[^>]*>\s*)?(<\w+)/g)].map((m) => ({ f, props: m[1]!, first: m[2]! })));
+    expect(modals.length).toBeGreaterThanOrEqual(3);
+    expect(modals.filter((m) => !m.props.includes('onShow={overlayShown}') || m.first !== '<OverlayTop').map(({ f }) => f)).toEqual([]);
+    // none missed by the pattern above (a Modal tag opens a line)
+    expect(files.reduce((n, { src }) => n + (src.match(/^\s*<Modal\b/gm) ?? []).length, 0)).toBe(modals.length);
+  });
+
   it('every pressable in the kit has an accessibility role', () => {
     const missing = files.filter(({ src }) => {
       const pressables = src.match(/<Pressable\b[^>]*?(?=\n\s*style=|>)/gs) ?? [];

@@ -8,6 +8,7 @@ jest.mock('@/db/client', () => require('@/features/settings/testing/mocks').dbCl
 jest.mock('@/db/services/native/expoFiles', () => require('@/features/settings/testing/mocks').expoFiles());
 jest.mock('expo-crypto', () => require('@/features/settings/testing/mocks').crypto());
 jest.mock('expo-localization', () => require('@/features/settings/testing/mocks').localization());
+jest.mock('react-native-gesture-handler', () => require('@/features/settings/testing/mocks').gestures());
 const mockAuth = {
   cap: { biometric: 'fingerprint', deviceSecure: true } as import('../lock').AuthCapability,
   answers: [] as import('../controller').AuthResult[],
@@ -35,12 +36,13 @@ jest.mock('@/lock/native', () => ({
 }));
 
 /* eslint-disable import/first -- after the mocks */
-import { act } from 'react';
+import { act, useEffect, useState } from 'react';
 import { AppState, Platform, Text } from 'react-native';
 
 import { appDeps } from '@/db/app';
 import { updateSettings } from '@/db/repos/settings';
-import { byId, doubleTap, flat, render, settle, tap, texts, unmount, written } from '@/features/settings/testing/harness';
+import { allById, byId, doubleTap, flat, render, settle, tap, texts, unmount, written } from '@/features/settings/testing/harness';
+import { ConfirmDialog, Sheet } from '@/ui';
 
 import * as config from '../config';
 import { lockStore } from '../controller';
@@ -338,4 +340,119 @@ it('iOS: an overlay shown changes nothing', async () => {
   const before = c.queryAll((n) => typeof n.props.onRequestClose === 'function')[0];
   await act(async () => overlayShown());
   expect(c.queryAll((n) => typeof n.props.onRequestClose === 'function')[0]).toBe(before);
+});
+
+// ---- STARTER B-LK-03 (iOS): a Modal is presented by the view controller it sits in, one at a time — while a kit Sheet /
+// Dialog is up, a lock Modal at the root is refused ("already presenting", A006 run 51732661479) and the sheet stays readable.
+// iOS: the lock screen (and the cover) go INSIDE the overlay on top; Android keeps them at the root (B-LK-01 re-key).
+
+/** Host Modals around a node, innermost first (the mocked Modal renders a host named like it). */
+const modalsAround = (n: { parent: unknown }) => {
+  const out: { props: Record<string, unknown> }[] = [];
+  for (let p = n.parent as { type: unknown; parent: unknown; props: Record<string, unknown> } | null; p; p = p.parent as typeof p) {
+    if (p.type === 'RCTModalHostView' || p.type === 'Modal') out.push(p);
+  }
+  return out;
+};
+
+const show = { sheet: (_: boolean) => {}, dialog: (_: boolean) => {}, rootDialog: (_: boolean) => {} };
+/** A Sheet with something that keeps its own state (a new mount would draw another number), a dialog inside it, one outside. */
+function Kept() {
+  const [n] = useState(() => Math.round(Math.random() * 1e9));
+  return <Text testID="sheet-kept">{`kept ${n}`}</Text>;
+}
+function SheetApp() {
+  const [open, setOpen] = useState(false);
+  const [dialog, setDialog] = useState(false);
+  const [rootDialog, setRootDialog] = useState(false);
+  useEffect(() => {
+    Object.assign(show, { sheet: setOpen, dialog: setDialog, rootDialog: setRootDialog });
+  }, []);
+  return (
+    <LockGate>
+      <Text testID="app-content">Notes</Text>
+      <Sheet visible={open} onClose={() => setOpen(false)} title="Lock after">
+        <Kept />
+        <ConfirmDialog visible={dialog} title="Discard changes?" confirmLabel="Discard" onCancel={() => setDialog(false)} onConfirm={() => setDialog(false)} />
+      </Sheet>
+      <ConfirmDialog visible={rootDialog} title="Root question" confirmLabel="OK" onCancel={() => setRootDialog(false)} onConfirm={() => setRootDialog(false)} />
+    </LockGate>
+  );
+}
+const one = (c: Awaited<ReturnType<typeof render>>, id: string) => allById(c, id)[0]!;
+/** Unlocked app (first prompt answered), Lock after = Immediately, the sheet open. */
+const openSheetApp = async () => {
+  put({ appLock: true, lockAfter: 'immediately' });
+  const c = await render(<SheetApp />);
+  await settle(400);
+  expect(lockScreen(c)).toBe(false);
+  await act(async () => show.sheet(true));
+  expect(texts(c)).toContain('Lock after');
+  return c;
+};
+const leaveAndComeBack = async () => {
+  await appState('background');
+  now += 1000;
+  await appState('active');
+};
+
+it('iOS: a Sheet open when the lock comes up → the lock screen is drawn inside the sheet (on top of it); unlocking leaves the sheet as it was', async () => {
+  const c = await openSheetApp();
+  const kept = texts(one(c, 'sheet-kept'));
+  let answer: () => void = () => {};
+  mockAuth.hold = new Promise<void>((r) => (answer = r));
+  await appState('background');
+  // The cover for the app switcher goes over the sheet too.
+  expect(modalsAround(one(c, 'lock-cover'))).toHaveLength(1);
+  now += 1000;
+  await appState('active');
+  expect(lockScreen(c)).toBe(true);
+  const lock = one(c, 'lock-screen');
+  const around = modalsAround(lock);
+  expect(around).toHaveLength(2); // the lock screen's own Modal, inside the sheet's Modal
+  expect(around[1]!.props.transparent).toBe(true);
+  expect(allById(c, 'lock-screen')).toHaveLength(1);
+  await settle(400);
+  expect(mockAuth.asked).toBe(2);
+  mockAuth.hold = null;
+  answer();
+  await settle(40);
+  expect(lockScreen(c)).toBe(false);
+  expect(allById(c, 'lock-cover')).toHaveLength(0);
+  expect(texts(one(c, 'sheet-kept'))).toEqual(kept); // same sheet, never re-mounted
+});
+
+it('iOS: a dialog open inside the sheet → the lock screen goes into the dialog, the top one', async () => {
+  const c = await openSheetApp();
+  await act(async () => show.dialog(true));
+  mockAuth.hold = new Promise(() => {});
+  await leaveAndComeBack();
+  expect(modalsAround(one(c, 'lock-screen'))).toHaveLength(3);
+});
+
+it('iOS: the sheet closes while locked → the lock screen moves to the root; an overlay opened while locked does not take it', async () => {
+  const c = await openSheetApp();
+  mockAuth.hold = new Promise(() => {});
+  await leaveAndComeBack();
+  expect(modalsAround(one(c, 'lock-screen'))).toHaveLength(2);
+  await act(async () => show.rootDialog(true)); // iOS refuses it anyway while the lock is up: the lock stays where it is
+  expect(modalsAround(one(c, 'lock-screen'))).toHaveLength(2);
+  await act(async () => show.sheet(false));
+  await settle(400);
+  expect(modalsAround(one(c, 'lock-screen'))).toHaveLength(1);
+  expect(allById(c, 'lock-screen')).toHaveLength(1);
+  expect(mockAuth.asked).toBe(2);
+});
+
+it('Android: a Sheet open when the lock comes up → the lock screen stays at the root (B-LK-01: re-made on top when the sheet is re-shown)', async () => {
+  const was = Platform.OS;
+  Platform.OS = 'android';
+  const c = await openSheetApp();
+  mockAuth.hold = new Promise(() => {});
+  await appState('background');
+  expect(modalsAround(one(c, 'lock-cover'))).toHaveLength(0);
+  now += 1000;
+  await appState('active');
+  expect(modalsAround(one(c, 'lock-screen'))).toHaveLength(1);
+  Platform.OS = was;
 });

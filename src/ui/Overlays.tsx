@@ -11,6 +11,7 @@ import { useBackStep } from './backHandler';
 import { Button } from './Button';
 import { sheetRoom, useKeyboardOverlap } from './keyboard';
 import { overlayShown } from './overlayEvents';
+import { OverlayTop } from './overlayTop';
 import { KeyboardAvoid, KeyboardScrollView } from './keyboardAvoid';
 import { IS_IOS } from './platform';
 import { useSheetGate, type SheetGate, type SheetHandle } from './sheetGate';
@@ -91,6 +92,7 @@ export function ConfirmDialog({ visible, onDismiss, ...card }: DialogProps & { v
   const cancel = card.busy ? undefined : (onDismiss ?? (card.single ? card.onConfirm : card.onCancel));
   return (
     <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={cancel} onShow={overlayShown}>
+      <OverlayTop />
       <DialogLayer onCancel={cancel}>
         <DialogCard {...card} />
       </DialogLayer>
@@ -277,6 +279,7 @@ function OpenSheet({ onClose, dirty = false, discard, ref, ...content }: SheetCo
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={gate.request} onShow={overlayShown}>
       <GestureHandlerRootView style={styles.flex}>
+        <OverlayTop />
         <SheetFrame {...content} gate={gate} onClosed={onClose} />
         <ConfirmDialog visible={gate.phase === 'asking'} {...discardCard(discard, gate.keep, gate.leave)} />
         <ToastHost inModal />
@@ -307,8 +310,10 @@ export function SheetScreen({ onClose, dirty = false, discard, ref, ...content }
   });
   // A navigation from somewhere else (deep link, router.back in a child) with unsaved changes: asked too.
   usePreventRemove(dirty && phase !== 'leaving', request);
+  // iOS presents this route modally: App lock draws its lock screen in here when the route is on top (./overlayTop.tsx).
   return (
     <>
+      <OverlayTop />
       <SheetFrame {...content} gate={gate} onClosed={onClose ?? (() => router.back())} />
       <ConfirmDialog visible={phase === 'asking'} {...discardCard(discard, gate.keep, gate.leave)} />
     </>

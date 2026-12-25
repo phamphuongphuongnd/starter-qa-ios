@@ -179,6 +179,21 @@ describe('controls', () => {
     expect(flat(holder.props.style)).toMatchObject({ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center' });
   });
 
+  it.each([1, 2])('B-30 (A011): an icon keeps room from the button edge at big text (font scale %s)', async (fontScale) => {
+    mockWin.fontScale = fontScale;
+    const c = await render(<Button label="Turn off the alarm now" icon="trash" variant="danger" block onPress={() => {}} />);
+    const box = c.queryAll((n) => typeof n.type === 'string' && n.type === 'View' && flat(n.props.style).minHeight === 52)[0]!;
+    const st = flat(box.props.style);
+    const pull = c.queryAll((n) => typeof n.type === 'string' && n.type === 'View' && flat(n.props.style).marginRight !== undefined)[0]!;
+    if (fontScale === 2) {
+      expect(st.paddingLeft).toBeGreaterThanOrEqual(12); // was 6 dp: the icon touched the edge
+      expect(Math.abs(flat(pull.props.style).marginRight as number)).toBe(0); // no pull into a label that fills its box
+    } else {
+      expect(st.paddingLeft).toBe(st.paddingRight); // look at 100 % unchanged
+      expect(flat(pull.props.style).marginRight).toBeLessThan(0);
+    }
+  });
+
   it('chips: a multi chip is a checkbox, a single one says it is selected', async () => {
     const c = await render(
       <>

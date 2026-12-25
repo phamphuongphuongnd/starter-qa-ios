@@ -6,8 +6,9 @@
  * already inside the centred 640-wide column, so landscape on a tablet just widens the side margins.
  *
  * - Android: the manifest keeps `screenOrientation="portrait"` (phones never flash sideways at launch); MainActivity
- *   lifts the lock when the window's smallest width is ≥ 600 dp (the usual tablet line) and puts it back below that
- *   (foldable folded, phone-sized split screen). smallestScreenWidthDp doesn't change on rotation, so no loop.
+ *   lifts the lock when the screen's smallest width is ≥ 600 dp (the usual tablet line) and puts it back below that
+ *   (foldable folded). The screen (maximumWindowMetrics), not the window: opened while a tablet is held landscape, the
+ *   portrait lock letterboxes the window to a phone-sized strip (A011 B-04). Neither changes on rotation, so no loop.
  *   Android 16+ already ignores the lock on ≥ 600 dp screens for apps targeting SDK 36; this covers older tablets
  *   and keeps the behaviour the same on all of them.
  * - iOS: iPhone keeps the portrait list from `orientation`; iPad gets all four orientations
@@ -45,7 +46,7 @@ function addTabletRotation(src) {
   private var appliedOrientation: Int? = null
 
   private fun ${MARKER}(config: android.content.res.Configuration) {
-    val wanted = if (config.smallestScreenWidthDp >= 600) {
+    val wanted = if (screenSmallestWidthDp(config) >= 600) {
       android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     } else {
       android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -54,6 +55,14 @@ function addTabletRotation(src) {
     appliedOrientation = wanted
     requestedOrientation = wanted
   }
+
+  // The screen's smallest width, not this window's: opened while a tablet is held landscape, the manifest's portrait
+  // letterboxes the window to a phone-sized strip (< 600 dp), which kept the lock until the next configuration change.
+  private fun screenSmallestWidthDp(config: android.content.res.Configuration): Int =
+    if (android.os.Build.VERSION.SDK_INT >= 30) {
+      val bounds = windowManager.maximumWindowMetrics.bounds
+      (minOf(bounds.width(), bounds.height()) / resources.displayMetrics.density).toInt()
+    } else config.smallestScreenWidthDp
 `,
   );
   if (!out.includes(MARKER)) throw new Error('withTabletRotation: MainActivity.kt did not match');

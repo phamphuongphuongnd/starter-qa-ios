@@ -19,13 +19,23 @@ describe('withTabletRotation', () => {
     const out = addTabletRotation(MAIN_ACTIVITY);
     expect(out).toContain('super.onCreate(null)\n    applyOrientationForScreen(resources.configuration)\n  }');
     expect(out).toContain('override fun onConfigurationChanged(newConfig: android.content.res.Configuration)');
-    expect(out).toContain('config.smallestScreenWidthDp >= 600');
     expect(out).toContain('SCREEN_ORIENTATION_UNSPECIFIED');
     expect(out).toContain('SCREEN_ORIENTATION_PORTRAIT');
     // Android 16+ large screens: getRequestedOrientation() reports the override, so the patch must not compare with it.
     expect(out).not.toContain('requestedOrientation != wanted');
     expect(out).toContain('if (appliedOrientation == wanted) return');
     expect(out).toContain('override fun getMainComponentName()');
+  });
+
+  // A011 B-04: opened while a tablet (Android 14/15) is held landscape, the manifest's portrait letterboxes the window to a
+  // phone-sized strip, so the window's own smallest width is < 600 dp and the lock stayed until the next configuration
+  // change (dark mode, text size, rotation) lifted it. The size of the screen decides, not the letterboxed window.
+  it('measures the screen, not the letterboxed window', () => {
+    const out = addTabletRotation(MAIN_ACTIVITY);
+    expect(out).not.toContain('config.smallestScreenWidthDp >= 600');
+    expect(out).toContain('screenSmallestWidthDp(config) >= 600');
+    expect(out).toContain('windowManager.maximumWindowMetrics.bounds');
+    expect(out).toMatch(/Build\.VERSION\.SDK_INT >= 30\)[^]*maximumWindowMetrics[^]*\} else config\.smallestScreenWidthDp/);
   });
 
   it('is idempotent', () => {

@@ -6,6 +6,8 @@ import { font, useTheme } from '@/theme';
 
 import { haptics } from './haptics';
 import { Icon, type IconName } from './icons/Icon';
+import { overlayShown } from './overlayEvents';
+import { OverlayTop } from './overlayTop';
 import { TOUCH_MIN } from './touch';
 import { Txt } from './Txt';
 
@@ -53,7 +55,8 @@ export function Menu({ items, trigger, align = 'left', testID }: { items: readon
     <View ref={setHost} collapsable={false}>
       {trigger(() => host?.measureInWindow((x, y, w, h) => setAnchor({ x, y, width: w, height: h })))}
       {anchor ? (
-        <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
+        <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={close} onShow={overlayShown}>
+          <OverlayTop />
           <Pressable style={StyleSheet.absoluteFill} onPress={close} accessible={false} importantForAccessibility="no" />
           <View
             testID={testID}

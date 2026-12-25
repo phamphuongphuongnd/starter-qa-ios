@@ -1,0 +1,31 @@
+appId: com.mandaglobalvn.starter
+name: blocks-40-lock-sheet-b-unlock
+---
+# STARTER B-LK-03 (2/2, iOS): Unlock with a matching face (pre.sh) → the lock screen goes and the "Lock after" sheet is
+# still there as it was (never closed or re-made by the lock); choosing in it works and closes it.
+- tapOn:
+    id: "lock-unlock"
+    optional: true
+- extendedWaitUntil:
+    notVisible:
+      id: "lock-screen"
+    timeout: 40000
+- extendedWaitUntil:
+    visible:
+      id: "lock-after-5min"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 40b-unlocked-sheet-kept
+- assertVisible:
+    id: "lock-after-immediately"
+- tapOn:
+    id: "lock-after-immediately"
+- extendedWaitUntil:
+    notVisible:
+      id: "lock-after-5min"
+    timeout: 10000
+- assertVisible:
+    id: "row-lock-after"
+- assertVisible: ".*Immediately.*"
+- takeScreenshot: 40b-sheet-closed

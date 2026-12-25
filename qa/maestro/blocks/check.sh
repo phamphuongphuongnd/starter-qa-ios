@@ -5,6 +5,8 @@
 # Also ends the Face ID match loop of the lock flows.
 set -u
 bash "$(dirname "$0")/faceid.sh" stop >/dev/null 2>&1 || true
+# A re-run of some flows only (QA_FLOWS, e.g. "40-*,41-*,42-*"): no export was made unless 30-* ran.
+if [ -n "${QA_FLOWS:-}" ] && ! echo ",$QA_FLOWS," | grep -Eq ',(30|3\*|\*)'; then echo "blocks: export flows not asked (QA_FLOWS=$QA_FLOWS) - no export check"; exit 0; fi
 mkdir -p "$OUT/export" "$OUT/png"
 DIR=$(find "$DATA/Library/Caches" -type d -name export 2>/dev/null | head -1)
 [ -z "$DIR" ] && { echo "::error::blocks: no export folder in the app's cache"; exit 1; }

@@ -95,6 +95,14 @@ export function Button({
   const height = sm ? 40 : 52;
   const fontSize = sm ? 14 : 15;
   const pad = useSlackPad(label, fontSize);
+  // The icon is pulled `pad / 2` into the label's slack so it sits as close as on the mockup. At big text the label
+  // fills (and wraps across) its whole box, slack included: then no pull, the plain 8 dp gap (A011 dc8130d).
+  const big = useWindowDimensions().fontScale > 1.3;
+  const pull = big ? 0 : pad / 2;
+  // The label box is `pad` wider than its text (A001 B-80); the sides give it back. At big text that slack is filled by the
+  // label, so an icon side keeps ≥ 12 dp from the edge (A011 B-30: icon at 6 dp, 200 % on 320 dp).
+  const side = Math.max(6, (variant === 'text' ? 12 : sm ? 16 : 22) - pad / 2);
+  const iconSide = big ? Math.max(12, side) : side;
   const v = look(t, variant, tone);
   const off = !!(disabled || loading);
   return (
@@ -118,8 +126,8 @@ export function Button({
             {
               minHeight: height,
               borderRadius: height / 2,
-              // The label box is `pad` wider than its text (A001 B-80); the sides give it back.
-              paddingHorizontal: Math.max(6, (variant === 'text' ? 12 : sm ? 16 : 22) - pad / 2),
+              paddingLeft: icon ? iconSide : side,
+              paddingRight: iconRight ? iconSide : side,
               backgroundColor: v.bg,
               borderWidth: v.border ? 1.5 : 0,
               borderColor: v.border,
@@ -127,7 +135,7 @@ export function Button({
           ]}
         >
           {icon ? (
-            <View style={{ marginRight: -pad / 2 }}>
+            <View style={{ marginRight: -pull }}>
               <Icon name={icon} size={20} color={loading ? 'transparent' : v.fg} />
             </View>
           ) : null}
@@ -135,7 +143,7 @@ export function Button({
             {label}
           </SlackText>
           {iconRight ? (
-            <View style={{ marginLeft: -pad / 2 }}>
+            <View style={{ marginLeft: -pull }}>
               <Icon name={iconRight} size={20} color={loading ? 'transparent' : v.fg} />
             </View>
           ) : null}

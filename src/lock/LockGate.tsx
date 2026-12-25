@@ -5,6 +5,7 @@ import { t } from '@/i18n';
 import { useOnboarded } from '@/navigation/useOnboarded';
 import { haptics } from '@/ui';
 import { onOverlayShown } from '@/ui/overlayEvents';
+import { OnTop } from '@/ui/overlayTop';
 
 import { appLockConfig } from './config';
 import { unlockApp, type AuthAdapter } from './controller';
@@ -39,14 +40,15 @@ function Gate({ secure, children }: { secure: boolean; children: ReactNode }) {
       <View testID="lock-shield" style={[styles.flex, showLock && styles.hidden]} pointerEvents={showLock ? 'none' : 'auto'} {...lockShieldA11y(showLock || cover)}>
         {children}
       </View>
-      {cover || showLock ? <PrivacyCover /> : null}
+      {cover || showLock ? <AboveAll><PrivacyCover /></AboveAll> : null}
       {showLock ? <Locked adapter={expoAuthAdapter} returns={returns} /> : null}
     </>
   );
 }
 
 /**
- * The lock screen: a Modal, so it covers a Sheet / Dialog that was open; BACK does nothing (closing a sheet is never a way in).
+ * The lock screen: a Modal, so it covers a Sheet / Dialog that was open (iOS: drawn inside it, `AboveAll`); BACK does nothing
+ * (closing a sheet is never a way in).
  * Android: React Native re-creates a Modal's dialog when the app comes back, and the re-created window goes on top — a Sheet
  * left open was then drawn OVER the lock screen, readable and usable (STARTER B-LK-01). Every kit overlay reports its onShow
  * (src/ui/overlayEvents.ts); while locked the lock screen's own Modal is then made again (new key) so it is the top window.
@@ -103,10 +105,22 @@ export function Locked({ adapter, returns }: { adapter: AuthAdapter; returns: nu
   }, [returns]);
 
   return (
-    <Modal key={layer} visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}} onShow={() => lockTrace('lock screen shown', { layer })}>
-      <LockScreen hint={unlockHint(cap, Platform.OS === 'ios' ? 'ios' : 'android')} message={message} busy={busy} onUnlock={() => void unlock()} />
-    </Modal>
+    <AboveAll>
+      <Modal key={layer} visible animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={() => {}} onShow={() => lockTrace('lock screen shown', { layer })}>
+        <LockScreen hint={unlockHint(cap, Platform.OS === 'ios' ? 'ios' : 'android')} message={message} busy={busy} onUnlock={() => void unlock()} />
+      </Modal>
+    </AboveAll>
   );
+}
+
+/**
+ * iOS (STARTER B-LK-03): a Modal is presented by the view controller it sits in, one at a time — a Sheet / Dialog that is
+ * up when the lock comes back made the root's lock Modal fail ("already presenting", A006 B-188): the sheet stayed readable.
+ * The lock screen and the cover are then drawn INSIDE the kit overlay on top (src/ui/overlayTop.tsx), over it; the logic
+ * stays here, so moving them starts no second prompt. Android: here, at the root (B-LK-01 above).
+ */
+function AboveAll({ children }: { children: ReactNode }) {
+  return Platform.OS === 'ios' ? <OnTop>{children}</OnTop> : <>{children}</>;
 }
 
 const styles = StyleSheet.create({
