@@ -1,0 +1,40 @@
+appId: com.mandaglobalvn.starter
+name: blocks-40-lock-sheet-b-cover
+---
+# STARTER B-LK-03 (2/3, iOS): back from the background (pre.sh) with the "Lock after" sheet open → the lock screen must
+# cover the sheet. Before the fix iOS refused the lock screen's Modal while the sheet was presented ("already
+# presenting", A006 run 51732661479): Face ID asked at once but the sheet stayed readable behind it.
+# While the system Face ID prompt is up Maestro reads only that prompt, so the face does not match (pre.sh) → Cancel →
+# the app's tree: the lock screen, and nothing of the sheet or of Settings.
+- launchApp:
+    stopApp: false
+- takeScreenshot: 40b-back-at-once
+# The prompt fails on the non-matching face and offers Cancel (the app's lock screen has no "Cancel"). On a retry the
+# prompt may be gone already → only when it shows.
+- extendedWaitUntil:
+    visible: "Cancel"
+    timeout: 30000
+    optional: true
+- runFlow:
+    when:
+      visible: "Cancel"
+    commands:
+      - takeScreenshot: 40b-face-not-matched
+      - tapOn: "Cancel"
+- extendedWaitUntil:
+    visible:
+      id: "lock-unlock"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 40b-locked-over-sheet
+- assertVisible:
+    id: "lock-screen"
+- assertVisible: ".*is locked.*"
+- assertNotVisible:
+    id: "lock-after-5min"
+- assertNotVisible: ".*After 5 minutes.*"
+- assertNotVisible:
+    id: "row-app-lock"
+- assertNotVisible:
+    id: "tab-index"

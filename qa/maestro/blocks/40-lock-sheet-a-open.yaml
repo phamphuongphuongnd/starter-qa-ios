@@ -1,0 +1,16 @@
+appId: com.mandaglobalvn.starter
+name: blocks-40-lock-sheet-a-open
+---
+# STARTER B-LK-03 (1/3, iOS): App lock on + Lock after "Immediately" (40-lock-on) → the "Lock after" sheet open; the flow
+# ends with it up. 40-lock-sheet-b-cover.pre.sh then sends the app to the background from the host (not Maestro's
+# `pressKey: home`: run 51745658953 pressed Home, the home screen came, but the command never returned → the flow failed
+# and its retry started on the home screen).
+- tapOn:
+    id: "row-lock-after"
+- extendedWaitUntil:
+    visible:
+      id: "lock-after-5min"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 40a-sheet-open
